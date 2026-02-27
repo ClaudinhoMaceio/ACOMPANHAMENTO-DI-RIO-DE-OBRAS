@@ -1,0 +1,2705 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="description" content="Sistema de acompanhamento diário de obras para DASCO Engenharia">
+    <meta name="theme-color" content="#1e3a8a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="DASCO Obras">
+    <meta name="mobile-web-app-capable" content="yes">
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json" onerror="console.warn('Manifest não encontrado (normal ao abrir arquivo local)')">
+    
+    <!-- Apple Touch Icons -->
+    <link rel="apple-touch-icon" href="icon-192x192.png">
+    <link rel="apple-touch-icon" sizes="72x72" href="icon-72x72.png">
+    <link rel="apple-touch-icon" sizes="96x96" href="icon-96x96.png">
+    <link rel="apple-touch-icon" sizes="128x128" href="icon-128x128.png">
+    <link rel="apple-touch-icon" sizes="144x144" href="icon-144x144.png">
+    <link rel="apple-touch-icon" sizes="152x152" href="icon-152x152.png">
+    <link rel="apple-touch-icon" sizes="192x192" href="icon-192x192.png">
+    <link rel="apple-touch-icon" sizes="384x384" href="icon-384x384.png">
+    <link rel="apple-touch-icon" sizes="512x512" href="icon-512x512.png">
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192x192.png" onerror="this.style.display='none'">
+    <link rel="icon" type="image/png" sizes="512x512" href="icon-512x512.png" onerror="this.style.display='none'">
+    
+    <title>DASCO - Acompanhamento Diário de Obras</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Definir callbacks antes de carregar scripts -->
+    <script>
+        // Callbacks para Google API (definidos antes dos scripts carregarem)
+        window.gapiLoadedCallback = function() {
+            if (typeof window.gapiLoaded === 'undefined') {
+                window.gapiLoaded = true;
+                if (typeof maybeEnableButtons === 'function') {
+                    maybeEnableButtons();
+                }
+            }
+        };
+        
+        window.gisLoadedCallback = function() {
+            if (typeof window.gisLoaded === 'undefined') {
+                window.gisLoaded = true;
+                if (typeof maybeEnableButtons === 'function') {
+                    maybeEnableButtons();
+                }
+            }
+        };
+    </script>
+    
+    <!-- Google Drive API (opcional - apenas se usar API direta) -->
+    <script src="https://apis.google.com/js/api.js" onload="gapiLoadedCallback()" onerror="console.warn('Google API não carregada (opcional)')"></script>
+    <script src="https://accounts.google.com/gsi/client" onload="gisLoadedCallback()" onerror="console.warn('Google GSI não carregada (opcional)')"></script>
+    
+    <!-- Configurações -->
+    <script src="config.js"></script>
+    <!-- Script do Google Drive (mais fácil de usar) -->
+    <script src="google-drive-script.js"></script>
+    <!-- Sistema de sincronização offline e GPS -->
+    <script src="offline-sync.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800;900&family=Orbitron:wght@400;700;900&display=swap');
+        
+        * {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 25%, #f093fb 50%, #4facfe 75%, #00f2fe 100%);
+            background-size: 400% 400%;
+            animation: gradientShift 15s ease infinite;
+            min-height: 100vh;
+            position: relative;
+            overflow-x: hidden;
+        }
+        
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                radial-gradient(circle at 20% 50%, rgba(120, 119, 198, 0.3) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(255, 119, 198, 0.3) 0%, transparent 50%),
+                radial-gradient(circle at 40% 20%, rgba(120, 219, 255, 0.3) 0%, transparent 50%);
+            animation: float 20s ease-in-out infinite;
+            pointer-events: none;
+            z-index: 0;
+        }
+        
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            33% { transform: translate(30px, -30px) rotate(120deg); }
+            66% { transform: translate(-20px, 20px) rotate(240deg); }
+        }
+        
+        @keyframes slideInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        
+        @keyframes shimmer {
+            0% { background-position: -1000px 0; }
+            100% { background-position: 1000px 0; }
+        }
+        
+        @keyframes glow {
+            0%, 100% { box-shadow: 0 0 20px rgba(102, 126, 234, 0.5); }
+            50% { box-shadow: 0 0 40px rgba(102, 126, 234, 0.8), 0 0 60px rgba(118, 75, 162, 0.4); }
+        }
+
+        .pdf-template {
+            width: 210mm;
+            min-height: 297mm;
+            padding: 15mm;
+            background: white;
+            margin: 0 auto;
+            border: 1px solid #ccc;
+            display: none;
+            color: #000;
+            box-sizing: border-box;
+            position: relative;
+            overflow: visible;
+        }
+        
+        .pdf-template * {
+            box-sizing: border-box;
+        }
+        
+        .pdf-template img {
+            max-width: 100%;
+            height: auto;
+        }
+
+        .pdf-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 11px;
+        }
+
+        .pdf-table th, .pdf-table td {
+            border: 1px solid #000;
+            padding: 6px;
+            text-align: left;
+        }
+
+        .pdf-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #000;
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+
+        .photo-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+
+        .photo-card {
+            border: 2px solid #1e3a8a;
+            padding: 8px;
+            page-break-inside: avoid;
+            background: #f8fafc;
+            border-radius: 4px;
+        }
+
+        .photo-card img {
+            width: 100%;
+            height: auto;
+            display: block;
+            border-radius: 2px;
+        }
+        
+        .photo-card p {
+            color: #1e3a8a;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+
+        #loader {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.8);
+            z-index: 10000;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            flex-direction: column;
+        }
+        
+        #loaderText {
+            text-align: center;
+            font-size: 1.25rem;
+            line-height: 1.6;
+        }
+        
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        .emoji-bounce {
+            display: inline-block;
+            animation: bounce 1s infinite;
+            font-size: 2rem;
+        }
+        
+        .emoji-success {
+            display: inline-block;
+            animation: bounce 0.6s ease-in-out;
+            font-size: 3rem;
+        }
+        
+        /* Estilos modernos para campos de formulário */
+        input[type="text"],
+        input[type="number"],
+        input[type="date"],
+        select,
+        textarea {
+            background: rgba(255, 255, 255, 0.9);
+            border: 2px solid rgba(102, 126, 234, 0.3);
+            border-radius: 12px;
+            padding: 12px 16px;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+        
+        input[type="text"]:focus,
+        input[type="number"]:focus,
+        input[type="date"]:focus,
+        select:focus,
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1), 0 4px 12px rgba(102, 126, 234, 0.2);
+            transform: translateY(-2px);
+            background: rgba(255, 255, 255, 1);
+        }
+        
+        input:hover,
+        select:hover,
+        textarea:hover {
+            border-color: rgba(102, 126, 234, 0.5);
+            transform: translateY(-1px);
+        }
+        
+        /* Seções com estilo glassmorphism */
+        section {
+            background: rgba(255, 255, 255, 0.6);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+            transition: all 0.3s ease;
+            animation: slideInUp 0.5s ease-out backwards;
+        }
+        
+        section:nth-child(1) { animation-delay: 0.1s; }
+        section:nth-child(2) { animation-delay: 0.2s; }
+        section:nth-child(3) { animation-delay: 0.3s; }
+        section:nth-child(4) { animation-delay: 0.4s; }
+        section:nth-child(5) { animation-delay: 0.5s; }
+        
+        section:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 40px 0 rgba(31, 38, 135, 0.25);
+            background: rgba(255, 255, 255, 0.75);
+        }
+        
+        /* Títulos de seção modernos */
+        h2 {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-weight: 800;
+            font-size: 1.5rem;
+            letter-spacing: -0.5px;
+            position: relative;
+            padding-bottom: 12px;
+        }
+        
+        h2::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 60px;
+            height: 4px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            border-radius: 2px;
+            animation: pulse 2s infinite;
+        }
+        
+        /* Botões modernos e futuristas */
+        button[type="button"] {
+            position: relative;
+            overflow: hidden;
+            border-radius: 16px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        button[type="button"]::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+            transition: left 0.5s;
+        }
+        
+        button[type="button"]:hover::before {
+            left: 100%;
+        }
+        
+        button[type="button"]:hover {
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+        }
+        
+        button[type="button"]:active {
+            transform: translateY(-1px) scale(0.98);
+        }
+        
+        /* Botão ENVIAR especial */
+        button[onclick="saveToGoogleDriveButton()"] {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background-size: 200% 200%;
+            animation: gradientShift 3s ease infinite;
+            position: relative;
+        }
+        
+        button[onclick="saveToGoogleDriveButton()"]:hover {
+            animation: glow 1.5s infinite;
+        }
+        
+        /* Labels modernos */
+        label {
+            font-weight: 600;
+            color: #4a5568;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+            display: block;
+        }
+        
+        /* Campo de busca de materiais */
+        #materialSearch {
+            background: rgba(255, 255, 255, 0.95);
+            border: 2px solid rgba(102, 126, 234, 0.4);
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.1);
+        }
+        
+        #materialSearch:focus {
+            box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.15), 0 8px 20px rgba(102, 126, 234, 0.3);
+        }
+        
+        #materialResults {
+            background: rgba(255, 255, 255, 0.98);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(102, 126, 234, 0.2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+        }
+        
+        #materialResults > div:hover {
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1), rgba(118, 75, 162, 0.1));
+            transform: translateX(4px);
+        }
+        
+        /* Cards de materiais selecionados */
+        #selectedMaterials > div {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.7));
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(102, 126, 234, 0.3);
+            transition: all 0.3s ease;
+            animation: slideInUp 0.4s ease-out;
+        }
+        
+        #selectedMaterials > div:hover {
+            transform: translateY(-2px);
+            border-color: rgba(102, 126, 234, 0.6);
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.2);
+        }
+        
+        /* Botões de foto */
+        button[onclick="openCamera()"],
+        button[onclick="openGallery()"] {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.7));
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(102, 126, 234, 0.3);
+        }
+        
+        button[onclick="openCamera()"]:hover {
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.1), rgba(59, 130, 246, 0.05));
+            border-color: rgba(59, 130, 246, 0.6);
+        }
+        
+        button[onclick="openGallery()"]:hover {
+            background: linear-gradient(135deg, rgba(34, 197, 94, 0.1), rgba(34, 197, 94, 0.05));
+            border-color: rgba(34, 197, 94, 0.6);
+        }
+        
+        /* Loader moderno */
+        #loader {
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(10px);
+        }
+        
+        #loader > div:first-child {
+            border-top-color: #667eea;
+            border-right-color: #764ba2;
+            border-bottom-color: #f093fb;
+            border-left-color: #4facfe;
+            animation: spin 1s linear infinite, glow 2s ease-in-out infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        /* Status do Google Drive */
+        #driveStatus {
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            animation: slideInUp 0.5s ease-out;
+        }
+        
+        /* Contador de fotos */
+        #photoCounter {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: 700;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+            animation: pulse 2s infinite;
+        }
+        
+        /* Preview de fotos */
+        #previewContainer > div {
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+        }
+        
+        #previewContainer > div:hover {
+            transform: scale(1.05);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+            z-index: 10;
+        }
+        
+        /* Scrollbar moderna */
+        ::-webkit-scrollbar {
+            width: 10px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 10px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(135deg, #764ba2, #667eea);
+        }
+        
+        /* Animações de entrada para elementos */
+        @keyframes fadeInScale {
+            from {
+                opacity: 0;
+                transform: scale(0.95);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+        
+        input, select, textarea {
+            animation: fadeInScale 0.4s ease-out backwards;
+        }
+        
+        /* Efeito de partículas no background (opcional) */
+        @keyframes particle {
+            0% {
+                transform: translateY(100vh) rotate(0deg);
+                opacity: 0;
+            }
+            10% {
+                opacity: 1;
+            }
+            90% {
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(-100vh) rotate(360deg);
+                opacity: 0;
+            }
+        }
+        
+        /* Melhorias nos cards de material */
+        #selectedMaterials > div {
+            position: relative;
+        }
+        
+        #selectedMaterials > div::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 100%;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 2px 0 0 2px;
+        }
+        
+        /* Efeito de brilho nos botões */
+        @keyframes shine {
+            0% {
+                background-position: -200% center;
+            }
+            100% {
+                background-position: 200% center;
+            }
+        }
+        
+        button[type="button"] {
+            position: relative;
+        }
+        
+        /* Labels com efeito moderno */
+        label {
+            position: relative;
+            display: inline-block;
+        }
+        
+        /* Melhorias no contador de fotos */
+        #photoCounter {
+            position: relative;
+            overflow: hidden;
+        }
+        
+        #photoCounter::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            animation: shine 2s infinite;
+        }
+        
+        /* Efeito de hover nos cards de preview de fotos */
+        #previewContainer > div {
+            position: relative;
+        }
+        
+        #previewContainer > div::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1), rgba(118, 75, 162, 0.1));
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            border-radius: 16px;
+        }
+        
+        #previewContainer > div:hover::after {
+            opacity: 1;
+        }
+        
+        /* Melhorias no loader */
+        #loader {
+            backdrop-filter: blur(20px);
+        }
+        
+        #loader > div:first-child {
+            position: relative;
+        }
+        
+        #loader > div:first-child::after {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea, #764ba2, #f093fb, #4facfe);
+            opacity: 0.3;
+            animation: spin 2s linear infinite reverse;
+            z-index: -1;
+        }
+    </style>
+</head>
+<body class="pb-10 relative z-0">
+
+    <div id="loader">
+        <div class="animate-spin rounded-full h-16 w-16 border-t-4 border-blue-500 mb-4"></div>
+        <p id="loaderText" class="text-lg font-semibold">Processando...</p>
+    </div>
+
+    <div class="max-w-4xl mx-auto mt-6 relative z-10" style="animation: slideInUp 0.6s ease-out;">
+        <div class="bg-white/10 backdrop-blur-xl rounded-3xl shadow-2xl overflow-hidden border border-white/20" style="box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);">
+            <!-- Header App com gradiente futurista -->
+            <div class="relative p-8 text-white flex items-center gap-6" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); position: relative; overflow: hidden;">
+                <div class="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent animate-shimmer" style="background-size: 200% 100%; animation: shimmer 3s infinite;"></div>
+                <div class="absolute inset-0 opacity-20">
+                    <div class="absolute top-0 left-0 w-72 h-72 bg-purple-300 rounded-full mix-blend-multiply filter blur-xl animate-pulse"></div>
+                    <div class="absolute top-0 right-0 w-72 h-72 bg-blue-300 rounded-full mix-blend-multiply filter blur-xl animate-pulse" style="animation-delay: 1s;"></div>
+                    <div class="absolute bottom-0 left-1/2 w-72 h-72 bg-pink-300 rounded-full mix-blend-multiply filter blur-xl animate-pulse" style="animation-delay: 2s;"></div>
+                </div>
+                <img src="logo.png" alt="DASCO Logo" class="h-20 w-auto relative z-10 transform hover:scale-110 transition-transform duration-300" style="filter: drop-shadow(0 4px 8px rgba(0,0,0,0.3));">
+                <div class="relative z-10 flex-1">
+                    <h1 class="text-3xl font-black mb-2" style="font-family: 'Orbitron', sans-serif; text-shadow: 0 2px 10px rgba(0,0,0,0.3); letter-spacing: 1px;">RELATÓRIO DE OBRA DIÁRIO</h1>
+                    <p class="opacity-90 text-sm font-medium" style="text-shadow: 0 1px 3px rgba(0,0,0,0.2);">Preenchimento de campo e evidências fotográficas</p>
+                </div>
+                <!-- Indicador de Status Online/Offline e GPS -->
+                <div class="relative z-10 flex flex-col gap-2 items-end">
+                    <div id="connectionStatus" class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold backdrop-blur-sm" style="background: rgba(34, 197, 94, 0.2); border: 1px solid rgba(34, 197, 94, 0.4);">
+                        <span class="w-2 h-2 rounded-full animate-pulse" style="background: #22c55e;"></span>
+                        <span>Online</span>
+                    </div>
+                    <div id="gpsStatus" class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold backdrop-blur-sm" style="background: rgba(59, 130, 246, 0.2); border: 1px solid rgba(59, 130, 246, 0.4);">
+                        <span class="w-2 h-2 rounded-full animate-pulse" style="background: #3b82f6;"></span>
+                        <span>GPS Ativo</span>
+                    </div>
+                </div>
+            </div>
+
+        <form id="reportForm" class="p-8 space-y-8 bg-white/95 backdrop-blur-sm">
+            <!-- Identificação -->
+            <section class="space-y-4">
+                <h2>Identificação da Obra</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-xs font-bold text-gray-500 uppercase">Tipo de Obra</label>
+                        <select name="tipo_obra" class="w-full p-2 border rounded-lg bg-gray-50 border-gray-300 outline-none focus:border-blue-500">
+                            <option value="">Selecione o tipo de obra</option>
+                            <option value="Prolongamento de rede de água">Prolongamento de rede de água</option>
+                            <option value="Prolongamento de rede de esgoto">Prolongamento de rede de esgoto</option>
+                            <option value="Substituição de rede">Substituição de rede</option>
+                            <option value="Ligações prediais">Ligações prediais</option>
+                            <option value="Construção de poços de vista">Construção de poços de vista</option>
+                            <option value="Manutenção de rede">Manutenção de rede</option>
+                            <option value="Outro">Outro</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-gray-500 uppercase">Ordem de Serviço</label>
+                        <input type="text" name="os" placeholder="0000/00" class="w-full p-2 border rounded-lg bg-gray-50 border-gray-300 outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-gray-500 uppercase">Local da Obra</label>
+                        <input type="text" name="local" placeholder="Nome da rua/avenida" class="w-full p-2 border rounded-lg bg-gray-50 border-gray-300 outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-gray-500 uppercase">Data da Execução</label>
+                        <input type="date" id="form_data" name="data" class="w-full p-2 border rounded-lg bg-gray-50 border-gray-300 outline-none focus:border-blue-500">
+                    </div>
+                </div>
+            </section>
+
+            <!-- Responsabilidade -->
+            <section class="space-y-4">
+                <h2>Equipe e Responsável</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-xs font-bold text-gray-500 uppercase">Encarregado Responsável</label>
+                        <input type="text" name="encarregado" class="w-full p-2 border rounded-lg bg-gray-50 border-gray-300 outline-none">
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-gray-500 uppercase">Equipe</label>
+                        <input type="text" name="equipe" placeholder="Nomes dos operários" class="w-full p-2 border rounded-lg bg-gray-50 border-gray-300 outline-none">
+                    </div>
+                </div>
+            </section>
+
+            <!-- Dados Técnicos -->
+            <section class="space-y-4">
+                <h2>Produção do Dia</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-sm">
+                    <div>
+                        <label class="font-semibold text-gray-700">Extensão (m)</label>
+                        <input type="number" step="0.01" name="extensao" class="w-full p-2 border rounded-lg border-gray-300 outline-none">
+                    </div>
+                    <div>
+                        <label class="font-semibold text-gray-700">Diâmetro (mm)</label>
+                        <select name="diametro" class="w-full p-2 border rounded-lg border-gray-300 outline-none">
+                            <option value="">Selecione o diâmetro</option>
+                            <option value="50">50 mm</option>
+                            <option value="63">63 mm</option>
+                            <option value="75">75 mm</option>
+                            <option value="100">100 mm</option>
+                            <option value="110">110 mm</option>
+                            <option value="125">125 mm</option>
+                            <option value="150">150 mm</option>
+                            <option value="200">200 mm</option>
+                            <option value="250">250 mm</option>
+                            <option value="300">300 mm</option>
+                            <option value="400">400 mm</option>
+                            <option value="500">500 mm</option>
+                            <option value="600">600 mm</option>
+                            <option value="Outro">Outro</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="font-semibold text-gray-700">Material</label>
+                        <select name="material" class="w-full p-2 border rounded-lg border-gray-300 outline-none">
+                            <option value="">Selecione o material</option>
+                            <option value="PVC">PVC</option>
+                            <option value="PEAD">PEAD</option>
+                            <option value="FOFO">FOFO</option>
+                            <option value="Ferro Fundido">Ferro Fundido</option>
+                            <option value="Concreto">Concreto</option>
+                            <option value="Outro">Outro</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="font-semibold text-gray-700">PV Construídos</label>
+                        <input type="number" name="pv" class="w-full p-2 border rounded-lg border-gray-300 outline-none">
+                    </div>
+                    <div>
+                        <label class="font-semibold text-gray-700">Ligações Novas</label>
+                        <input type="number" name="lig_novas" class="w-full p-2 border rounded-lg border-gray-300 outline-none">
+                    </div>
+                    <div>
+                        <label class="font-semibold text-gray-700">Ligações Trocadas</label>
+                        <input type="number" name="lig_trocadas" class="w-full p-2 border rounded-lg border-gray-300 outline-none">
+                    </div>
+                    <div class="md:col-span-3">
+                        <label class="font-semibold text-gray-700">Tipo de Pavimento</label>
+                        <select name="pavimento" class="w-full p-2 border rounded-lg border-gray-300 outline-none">
+                            <option value="">Selecione o tipo de pavimento</option>
+                            <option value="Asfalto">Asfalto</option>
+                            <option value="Concreto">Concreto</option>
+                            <option value="Paver">Paver</option>
+                            <option value="Terra">Terra</option>
+                            <option value="Paralelepípedo">Paralelepípedo</option>
+                            <option value="Calçada">Calçada</option>
+                            <option value="Outro">Outro</option>
+                        </select>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Peças e Interferências -->
+            <section class="space-y-4">
+                <h2>Informações Adicionais</h2>
+                <div class="grid grid-cols-1 gap-4">
+                    <div>
+                        <label class="font-semibold text-gray-700">Materiais/Peças Utilizadas</label>
+                        <!-- Campo de busca -->
+                        <div class="relative mb-2">
+                            <input type="text" id="materialSearch" placeholder="🔍 Pesquisar material por código ou nome..." class="w-full p-2 border rounded-lg border-gray-300 outline-none focus:border-blue-500">
+                            <div id="materialResults" class="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto hidden"></div>
+                        </div>
+                        <!-- Materiais selecionados -->
+                        <div id="selectedMaterials" class="min-h-[80px] p-3 border rounded-lg border-gray-300 bg-gray-50 flex flex-wrap gap-2"></div>
+                        <!-- Campo oculto para enviar os dados -->
+                        <textarea name="pecas" id="pecasHidden" rows="1" class="hidden"></textarea>
+                    </div>
+                    <div>
+                        <label class="font-semibold text-gray-700">Interferências Localizadas</label>
+                        <textarea name="interferencias" rows="2" class="w-full p-2 border rounded-lg border-gray-300 outline-none" placeholder="Ex: Adutora de 300mm não cadastrada..."></textarea>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Seção de Fotos -->
+            <section>
+                <div class="flex justify-between items-end border-b-2 border-blue-100 pb-1 mb-4">
+                    <h2>Fotos da Obra (GPS Ativo)</h2>
+                    <span id="photoCounter" class="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded-full border border-blue-200">0 Fotos</span>
+                </div>
+                
+                <!-- Botões de escolha: Câmera ou Galeria -->
+                <div class="grid grid-cols-2 gap-4 mb-4">
+                    <button type="button" onclick="openCamera()" class="group relative flex flex-col items-center justify-center w-full h-36 rounded-2xl cursor-pointer overflow-hidden" style="background: linear-gradient(135deg, rgba(59, 130, 246, 0.15), rgba(99, 102, 241, 0.15)); backdrop-filter: blur(10px); border: 2px solid rgba(59, 130, 246, 0.4);">
+                        <div class="absolute inset-0 bg-gradient-to-br from-blue-400/20 to-purple-400/20 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                        <svg class="w-12 h-12 mb-3 text-blue-600 relative z-10 transform group-hover:scale-125 group-hover:rotate-12 transition-all duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="filter: drop-shadow(0 4px 8px rgba(59, 130, 246, 0.4));"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                        <p class="text-sm text-blue-700 font-black uppercase relative z-10" style="text-shadow: 0 1px 3px rgba(255,255,255,0.5); letter-spacing: 1px;">Tirar Foto</p>
+                        <p class="text-[10px] text-blue-500 mt-1 relative z-10 font-semibold">Abrir câmera</p>
+                    </button>
+                    <button type="button" onclick="openGallery()" class="group relative flex flex-col items-center justify-center w-full h-36 rounded-2xl cursor-pointer overflow-hidden" style="background: linear-gradient(135deg, rgba(34, 197, 94, 0.15), rgba(16, 185, 129, 0.15)); backdrop-filter: blur(10px); border: 2px solid rgba(34, 197, 94, 0.4);">
+                        <div class="absolute inset-0 bg-gradient-to-br from-green-400/20 to-emerald-400/20 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                        <svg class="w-12 h-12 mb-3 text-green-600 relative z-10 transform group-hover:scale-125 group-hover:rotate-12 transition-all duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="filter: drop-shadow(0 4px 8px rgba(34, 197, 94, 0.4));"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                        <p class="text-sm text-green-700 font-black uppercase relative z-10" style="text-shadow: 0 1px 3px rgba(255,255,255,0.5); letter-spacing: 1px;">Galeria</p>
+                        <p class="text-[10px] text-green-500 mt-1 relative z-10 font-semibold">Escolher fotos</p>
+                    </button>
+                </div>
+                
+                <input type="file" id="photoInput" multiple accept="image/*" class="hidden">
+                
+                <div id="previewContainer" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 mt-4"></div>
+            </section>
+
+            <!-- Botões de Ação -->
+            <div class="space-y-3">
+                <button type="button" onclick="saveToGoogleDriveButton()" class="w-full text-white font-black py-5 rounded-2xl shadow-2xl transition-all duration-300 flex items-center justify-center gap-3 text-lg relative overflow-hidden group" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%); background-size: 200% 200%; animation: gradientShift 3s ease infinite;">
+                    <div class="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent transform -skew-x-12 -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
+                    <svg class="w-6 h-6 relative z-10 transform group-hover:rotate-12 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+                    <span class="relative z-10" style="text-shadow: 0 2px 10px rgba(0,0,0,0.3); letter-spacing: 2px;">ENVIAR</span>
+                </button>
+            </div>
+            
+            <!-- Status do Google Drive -->
+            <div id="driveStatus" class="mt-4 p-3 rounded-lg hidden">
+                <p id="driveStatusText" class="text-sm"></p>
+            </div>
+        </form>
+        </div>
+    </div>
+    </div>
+
+    <!-- PDF TEMPLATES (HIDDEN) -->
+    <div id="pdfContent" class="pdf-template">
+        <!-- Header DASCO -->
+        <div style="background: #1e3a8a; padding: 20px; margin: -15mm -15mm 20px -15mm; text-align: center; width: calc(100% + 30mm); display: flex; align-items: center; justify-content: center; gap: 15px;">
+            <img id="pdf-logo" src="logo.png" alt="DASCO Logo" style="height: 60px; width: auto; max-width: 200px; display: block; object-fit: contain;">
+            <div>
+                <div style="color: white; font-size: 48px; font-weight: bold; font-family: Arial, sans-serif; margin-bottom: 5px; letter-spacing: 2px;">DASCO</div>
+                <div style="color: white; font-size: 14px; font-weight: normal; font-family: Arial, sans-serif; margin-bottom: 3px;">ENGENHARIA LTDA</div>
+                <div style="color: white; font-size: 11px; font-weight: normal; font-family: Arial, sans-serif;">desde 1980</div>
+            </div>
+        </div>
+
+        <!-- Título Principal -->
+        <div style="text-align: center; margin-bottom: 25px;">
+            <h1 style="color: #1e3a8a; font-size: 24px; font-weight: bold; margin: 0; font-family: Arial, sans-serif;">ACOMPANHAMENTO DIÁRIO DE OBRAS</h1>
+            <h2 style="color: #1e3a8a; font-size: 16px; font-weight: bold; margin: 5px 0 0 0; font-family: Arial, sans-serif;">CONTRATO <span id="pdf_contrato">4600062694</span> DASCO | SABESP</h2>
+        </div>
+
+        <!-- Campos do Formulário -->
+        <div style="margin-bottom: 15px;">
+            <div style="background: #dbeafe; padding: 8px; font-weight: bold; color: #1e3a8a; font-size: 11px; font-family: Arial, sans-serif;">TIPO DE OBRA (ex.: prolongamento de rede de água):</div>
+            <div style="background: white; padding: 10px; border: 1px solid #cbd5e1; min-height: 20px; font-size: 11px; font-family: Arial, sans-serif;" id="pdf_tipo_obra"></div>
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <div style="background: #dbeafe; padding: 8px; font-weight: bold; color: #1e3a8a; font-size: 11px; font-family: Arial, sans-serif;">ORDEM DE SERVIÇO:</div>
+            <div style="background: white; padding: 10px; border: 1px solid #cbd5e1; min-height: 20px; font-size: 11px; font-family: Arial, sans-serif;" id="pdf_os"></div>
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <div style="background: #dbeafe; padding: 8px; font-weight: bold; color: #1e3a8a; font-size: 11px; font-family: Arial, sans-serif;">LOCAL:</div>
+            <div style="background: white; padding: 10px; border: 1px solid #cbd5e1; min-height: 20px; font-size: 11px; font-family: Arial, sans-serif;" id="pdf_local"></div>
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <div style="background: #dbeafe; padding: 8px; font-weight: bold; color: #1e3a8a; font-size: 11px; font-family: Arial, sans-serif;">DATA:</div>
+            <div style="background: white; padding: 10px; border: 1px solid #cbd5e1; min-height: 20px; font-size: 11px; font-family: Arial, sans-serif;" id="pdf_data"></div>
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <div style="background: #dbeafe; padding: 8px; font-weight: bold; color: #1e3a8a; font-size: 11px; font-family: Arial, sans-serif;">ENCARREGADO RESPONSÁVEL:</div>
+            <div style="background: white; padding: 10px; border: 1px solid #cbd5e1; min-height: 20px; font-size: 11px; font-family: Arial, sans-serif;" id="pdf_encarregado"></div>
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <div style="background: #dbeafe; padding: 8px; font-weight: bold; color: #1e3a8a; font-size: 11px; font-family: Arial, sans-serif;">EQUIPE:</div>
+            <div style="background: white; padding: 10px; border: 1px solid #cbd5e1; min-height: 20px; font-size: 11px; font-family: Arial, sans-serif;" id="pdf_equipe"></div>
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <div style="background: #dbeafe; padding: 8px; font-weight: bold; color: #1e3a8a; font-size: 11px; font-family: Arial, sans-serif;">EXTENSÃO DA REDE EXECUTADA NESTA DATA (em metros):</div>
+            <div style="background: white; padding: 10px; border: 1px solid #cbd5e1; min-height: 20px; font-size: 11px; font-family: Arial, sans-serif;" id="pdf_extensao"></div>
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <div style="background: #dbeafe; padding: 8px; font-weight: bold; color: #1e3a8a; font-size: 11px; font-family: Arial, sans-serif;">DIÂMETRO DA REDE EXECUTADA NESTA DATA (em milímetros):</div>
+            <div style="background: white; padding: 10px; border: 1px solid #cbd5e1; min-height: 20px; font-size: 11px; font-family: Arial, sans-serif;" id="pdf_diametro"></div>
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <div style="background: #dbeafe; padding: 8px; font-weight: bold; color: #1e3a8a; font-size: 11px; font-family: Arial, sans-serif;">MATERIAL DA REDE EXECUTADA NESTA DATA (ex.: PVC/PEAD/FOFO):</div>
+            <div style="background: white; padding: 10px; border: 1px solid #cbd5e1; min-height: 20px; font-size: 11px; font-family: Arial, sans-serif;" id="pdf_material"></div>
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <div style="background: #dbeafe; padding: 8px; font-weight: bold; color: #1e3a8a; font-size: 11px; font-family: Arial, sans-serif;">POÇOS DE VISTA CONSTRUÍDOS NESTA DATA:</div>
+            <div style="background: white; padding: 10px; border: 1px solid #cbd5e1; min-height: 20px; font-size: 11px; font-family: Arial, sans-serif;" id="pdf_pv"></div>
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <div style="background: #dbeafe; padding: 8px; font-weight: bold; color: #1e3a8a; font-size: 11px; font-family: Arial, sans-serif;">LIGAÇÕES NOVAS:</div>
+            <div style="background: white; padding: 10px; border: 1px solid #cbd5e1; min-height: 20px; font-size: 11px; font-family: Arial, sans-serif;" id="pdf_lig_novas"></div>
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <div style="background: #dbeafe; padding: 8px; font-weight: bold; color: #1e3a8a; font-size: 11px; font-family: Arial, sans-serif;">LIGAÇÕES TROCADAS:</div>
+            <div style="background: white; padding: 10px; border: 1px solid #cbd5e1; min-height: 20px; font-size: 11px; font-family: Arial, sans-serif;" id="pdf_lig_trocadas"></div>
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <div style="background: #dbeafe; padding: 8px; font-weight: bold; color: #1e3a8a; font-size: 11px; font-family: Arial, sans-serif;">TIPO DE PAVIMENTO:</div>
+            <div style="background: white; padding: 10px; border: 1px solid #cbd5e1; min-height: 20px; font-size: 11px; font-family: Arial, sans-serif;" id="pdf_pavimento"></div>
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <div style="background: #dbeafe; padding: 8px; font-weight: bold; color: #1e3a8a; font-size: 11px; font-family: Arial, sans-serif;">MATERIAIS/PEÇAS UTILIZADAS NESTA DATA:</div>
+            <div style="background: white; padding: 10px; border: 1px solid #cbd5e1; min-height: 60px; font-size: 11px; font-family: Arial, sans-serif; white-space: pre-wrap;" id="pdf_pecas"></div>
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <div style="background: #dbeafe; padding: 8px; font-weight: bold; color: #1e3a8a; font-size: 11px; font-family: Arial, sans-serif;">INTERFERÊNCIAS LOCALIZADAS: (quantidade e tipo):</div>
+            <div style="background: white; padding: 10px; border: 1px solid #cbd5e1; min-height: 80px; font-size: 11px; font-family: Arial, sans-serif; white-space: pre-wrap;" id="pdf_interferencias"></div>
+        </div>
+
+        <!-- Caixa Vermelha de Instruções -->
+        <div style="background: #dc2626; padding: 15px; margin-top: 30px; color: white; font-size: 11px; font-family: Arial, sans-serif; font-weight: bold;">
+            <div style="margin-bottom: 5px;">OBSERVAÇÃO: NO FINAL DO DIA ENVIAR NO GRUPO DE ACOMPANHAMENTO DE OBRAS</div>
+            <div>ESTE FORMULÁRIO E AS FOTOS DO SERVIÇO EXECUTADO!</div>
+        </div>
+    </div>
+
+    <div id="pdfPhotosPage" class="pdf-template">
+        <!-- Header DASCO na página de fotos -->
+        <div style="background: #1e3a8a; padding: 15px; margin: -15mm -15mm 15px -15mm; text-align: center; width: calc(100% + 30mm);">
+            <div style="color: white; font-size: 24px; font-weight: bold; font-family: Arial, sans-serif;">DASCO ENGENHARIA</div>
+            <div style="color: white; font-size: 12px; font-family: Arial, sans-serif;">Anexo Fotográfico</div>
+        </div>
+        <div id="pdfPhotoGrid" class="photo-grid"></div>
+    </div>
+
+    <script>
+        // Lista completa de materiais/peças
+        const materiaisList = [
+            {codigo: '30008103', nome: 'ABRACADEIR FF REPARO TUBO DN100 LMIN=150'},
+            {codigo: '30004082', nome: 'ABRACADEIR FF REPARO TUBO DN125 LMIN=180'},
+            {codigo: '30002141', nome: 'ABRACADEIR FF REPARO TUBO DN150 LMIN=205'},
+            {codigo: '30001120', nome: 'ABRACADEIR FF REPARO TUBO DN200 LMIN=250'},
+            {codigo: '30002142', nome: 'ABRACADEIR FF REPARO TUBO DN300 LMIN=400'},
+            {codigo: '30004091', nome: 'ABRACADEIRA FF REPARO TUBO DN50 LMIN=150'},
+            {codigo: '30001122', nome: 'ABRACADEIRA FF REPARO TUBO DN75 LMIN=150'},
+            {codigo: '30001132', nome: 'ADAPT PVC PPVC X BFF REKA DN 100 X 100'},
+            {codigo: '30000258', nome: 'ADAPT PVC PPVC X BFF REKA DN 50 X 50'},
+            {codigo: '30008113', nome: 'ADAPT PVC PPVC X BFF REKA DN 75 X 75'},
+            {codigo: '30004242', nome: 'ADAPTADOR FF PPVC X BFF DN 100 X DN 100'},
+            {codigo: '30002028', nome: 'ADAPTADOR FF PPVC X BFF DN 50 X DN 50'},
+            {codigo: '30000518', nome: 'ADAPTADOR FF PPVC X BFF DN 75 X DN 75'},
+            {codigo: '30004246', nome: 'ADAPTADOR FF PPVC X BFF DN 75 X DN 80'},
+            {codigo: '30004248', nome: 'ADAPTADOR P/TUBO PE - NTS 179 DE 32 MM'},
+            {codigo: '30001136', nome: 'ADAPTADOR P/TUBO PE - NTS 179 DN 20'},
+            {codigo: '30004251', nome: 'ADAPTADOR PVC BOLSA P/TUBO CERAM DN 150'},
+            {codigo: '30001137', nome: 'ADAPTADOR PVC BOLSA P/TUBO CERAM DN 200'},
+            {codigo: '30004252', nome: 'ADAPTADOR PVC BOLSA P/TUBO CERAM DN 250'},
+            {codigo: '30002031', nome: 'ADAPTADOR PVC RIG P/ESG;OCR;100MM;C/VED'},
+            {codigo: '50000159', nome: 'CAIXA PLASTICA COMPLETA UMA NTS 303'},
+            {codigo: '30000563', nome: 'CAP FF DUCTIL BOLSA JE2GS DN100'},
+            {codigo: '30000032', nome: 'CAP FF DUCTIL BOLSA JE2GS DN50'},
+            {codigo: '30004410', nome: 'CAP FF DUCTIL BOLSA JE2GS DN75'},
+            {codigo: '30001055', nome: 'CAP FF PARA PVC - EN 12842 DN 100'},
+            {codigo: '30002356', nome: 'CAP FF PARA PVC - EN 12842 DN 50'},
+            {codigo: '30000564', nome: 'CAP FF PARA PVC - EN 12842 DN 75'},
+            {codigo: '30004703', nome: 'COLAR TOMADA FF C.INOX DN200A300 X DNR20'},
+            {codigo: '30004704', nome: 'COLAR TOMADA FF C.INOX DN50A150 X DNR20'},
+            {codigo: '30016004', nome: 'COLARINHO DE 200 LONGO SDR 11 PE 100'},
+            {codigo: '30002222', nome: 'COLARINHO DE 315 LG COMPL SDR 11 PN 10'},
+            {codigo: '30002394', nome: 'CONEXOES MET LIGACOES FÊMEA DN 20'},
+            {codigo: '30002421', nome: 'COTOV 45 G ELETROF DE 315 SDR 11 PE 100'},
+            {codigo: '30010675', nome: 'COTOV 90 G ELETROF DE 315 SDR 11 PE 100'},
+            {codigo: '30008287', nome: 'COTOVELO 90 GR PVC JS DN 25 (DR 20 MM)'},
+            {codigo: '30005264', nome: 'CURVA 45 GR FF P/ PVC - EN 12842 DN 100'},
+            {codigo: '30005265', nome: 'CURVA 45 GR FF P/ PVC - EN 12842 DN 50'},
+            {codigo: '30008307', nome: 'CURVA 45 GR FF P/ PVC - EN 12842 DN 75'},
+            {codigo: '30008310', nome: 'CURVA 45 GR LONGA PVC PB JE ESG DN 100'},
+            {codigo: '30005283', nome: 'CURVA 45 GR PVC PB JE ESG DN 150'},
+            {codigo: '30005144', nome: 'CURVA 90 GR PVC LONGA PB JE ESG DN 100'},
+            {codigo: '30005142', nome: 'CURVA 90 GR PVC PB JE DN 100'},
+            {codigo: '30001210', nome: 'CURVA 90 GR PVC PB JE DN 75'},
+            {codigo: '30000139', nome: 'CURVA 90 GR PVC PB JE ESG DN 150'},
+            {codigo: '30002727', nome: 'CURVA 90GR FF BOLSAS JE2GS DN300'},
+            {codigo: '30008326', nome: 'CURVA 90GR FF FLANGES DN250 PN16'},
+            {codigo: '30018607', nome: 'CURVA 90GR FF FLANGES DN300 PN16'},
+            {codigo: '50000021', nome: 'DISPOSITIVO MED METAL DN 20'},
+            {codigo: '30005350', nome: 'FITA TEFLON'},
+            {codigo: '30003442', nome: 'FORA ESPEC TAMPAO FFCXC/TAMP ARTP/VALVT5'},
+            {codigo: '50000318', nome: 'GUARNICAO DN 20'},
+            {codigo: '50000108', nome: 'HIDRO VEL DN20 QN0,75 M³/H'},
+            {codigo: '50001460', nome: 'HIDRO VOL DN20 Q3 2,5 M³/H'},
+            {codigo: '30005601', nome: 'JUNTA FF BOL VAR DIA DEMAX150 X DEMIN100'},
+            {codigo: '30008409', nome: 'JUNTA FF BOL VAR DIA DEMAX175 X DEMIN125'},
+            {codigo: '30005602', nome: 'JUNTA FF BOL VAR DIA DEMAX200 X DEMIN150'},
+            {codigo: '30002951', nome: 'JUNTA FF BOL VAR DIA DEMAX225 X DEMIN175'},
+            {codigo: '30001525', nome: 'JUNTA FF BOL VAR DIA DEMAX250 X DEMIN200'},
+            {codigo: '30005604', nome: 'JUNTA FF BOL VAR DIA DEMAX275 X DEMIN225'},
+            {codigo: '30002952', nome: 'JUNTA FF BOL VAR DIA DEMAX300 X DEMIN250'},
+            {codigo: '30005606', nome: 'JUNTA FF BOL VAR DIA DEMAX350 X DEMIN300'},
+            {codigo: '30005611', nome: 'JUNTA FF BOLS VAR DIA DEMAX100 X DEMIN50'},
+            {codigo: '30005612', nome: 'JUNTA FF BOLS VAR DIA DEMAX125 X DEMIN75'},
+            {codigo: '30005615', nome: 'JUNTA FLEX ESGOTO ADAP DN 100MMX100MM'},
+            {codigo: '30001528', nome: 'JUNTA FLEX ESGOTO ADAP DN 150MMX150MM'},
+            {codigo: '30005616', nome: 'JUNTA FLEX ESGOTO ADAP DN 250MMX250MM'},
+            {codigo: '30002958', nome: 'JUNTA FLEX ESGOTO LUVA DN 100MM PVCXPVC'},
+            {codigo: '30005617', nome: 'JUNTA FLEX ESGOTO LUVA DN 150MM PVCXPVC'},
+            {codigo: '30000357', nome: 'JUNTA FLEX ESGOTO LUVA DN 200MM PVCXPVC'},
+            {codigo: '30000616', nome: 'JUNTA GIBAULT FF P/FF 0100.450-D8 DN100'},
+            {codigo: '30005630', nome: 'JUNTA GIBAULT FF P/FF 0100.450-D8 DN150'},
+            {codigo: '30005631', nome: 'JUNTA GIBAULT FF P/FF 0100.450-D8 DN250'},
+            {codigo: '30000358', nome: 'JUNTA GIBAULT FF P/FF 0100.450-D8 DN50'},
+            {codigo: '30002967', nome: 'JUNTA GIBAULT FF P/FF 0100.450-D8 DN75'},
+            {codigo: '50001070', nome: 'LACRE ANTIFRAUDE P HIDRÔMETRO COMPR 01 M'},
+            {codigo: '50001071', nome: 'LACRE ANTIFRAUDE P HIDRÔMETRO COMPR 1,2M'},
+            {codigo: '30008425', nome: 'LUVA BIPARTIDA FF P/BOLSAS FF DN 400'},
+            {codigo: '30005887', nome: 'LUVA BIPARTIDA FF P/BOLSAS FF DN100'},
+            {codigo: '30001546', nome: 'LUVA BIPARTIDA FF P/BOLSAS FF DN150'},
+            {codigo: '30005888', nome: 'LUVA BIPARTIDA FF P/BOLSAS FF DN200'},
+            {codigo: '30002794', nome: 'LUVA BIPARTIDA FF P/BOLSAS FF DN250'},
+            {codigo: '30005889', nome: 'LUVA BIPARTIDA FF P/BOLSAS FF DN300'},
+            {codigo: '30002795', nome: 'LUVA BIPARTIDA FF P/BOLSAS FF DN50'},
+            {codigo: '30005893', nome: 'LUVA BIPARTIDA FF P/BOLSAS FF DN75'},
+            {codigo: '30005894', nome: 'LUVA CORRER BB ESG DN 100 - JE'},
+            {codigo: '30005895', nome: 'LUVA CORRER BB ESG DN 150 - JE'},
+            {codigo: '30005896', nome: 'LUVA CORRER BB ESG DN 200 - JE'},
+            {codigo: '30008427', nome: 'LUVA CORRER BB ESG DN 300 - JEI'},
+            {codigo: '30005917', nome: 'LUVA CORRER FF C/BOLSAS JM DN100'},
+            {codigo: '30002809', nome: 'LUVA CORRER FF C/BOLSAS JM DN150'},
+            {codigo: '30005919', nome: 'LUVA CORRER FF C/BOLSAS JM DN200'},
+            {codigo: '30005920', nome: 'LUVA CORRER FF C/BOLSAS JM DN300'},
+            {codigo: '30008433', nome: 'LUVA CORRER PVC BB JE DN 100'},
+            {codigo: '30005931', nome: 'LUVA CORRER PVC BB JE DN 50'},
+            {codigo: '30001557', nome: 'LUVA CORRER PVC BB JE DN 75'},
+            {codigo: '30005746', nome: 'LUVA ELETROF - DE 110 - SDR 11 - PE 100'},
+            {codigo: '30002824', nome: 'LUVA ELETROF - DE 250 - SDR 11 - PE 100'},
+            {codigo: '30005749', nome: 'LUVA ELETROF - DE 280 - SDR 11 - PE 100'},
+            {codigo: '30000631', nome: 'LUVA ELETROF - DE 315 - SDR 11 - PE 100'},
+            {codigo: '30005771', nome: 'LUVA FF PARA PVC - EN 12842 DN 100'},
+            {codigo: '30005772', nome: 'LUVA FF PARA PVC - EN 12842 DN 50'},
+            {codigo: '30005773', nome: 'LUVA FF PARA PVC - EN 12842 DN 75'},
+            {codigo: '30002842', nome: 'LUVA PVC JS DN 25 (DR 20 MM) ( 3/4 )'},
+            {codigo: '30005790', nome: 'LUVA RED FF P/ PVC EN 12842 DN 100 X 50'},
+            {codigo: '30005791', nome: 'LUVA RED FF P/ PVC EN 12842 DN 100 X 75'},
+            {codigo: '30005792', nome: 'LUVA RED FF P/ PVC EN 12842 DN 75 X 50'},
+            {codigo: '30003288', nome: 'NIPLE DUPLO PVC ROSQ C/SEXT DN 25'},
+            {codigo: '30006931', nome: 'REDUCAO PVC PB JE DN 100 X 50'},
+            {codigo: '30001607', nome: 'REDUCAO PVC PB JE DN 100 X 75'},
+            {codigo: '30006933', nome: 'REDUCAO PVC PB JE DN 75 X 50'},
+            {codigo: '30008625', nome: 'REGISTRO METALICO PRESSÃO DN 20'},
+            {codigo: '30000978', nome: 'SELIM 90 G PVC DN 150 X 100 ENCAIXE'},
+            {codigo: '30007126', nome: 'SELIM 90 G PVC DN 200 X 100 ENCAIXE'},
+            {codigo: '30007127', nome: 'SELIM 90 G PVC DN 250 X 100 ENCAIXE'},
+            {codigo: '50000143', nome: 'SUPORTE ADAPTADOR PLASTICO P/DISPOSITIVO'},
+            {codigo: '50000335', nome: 'TAMPA PLASTICA PARA CAIXA UMA NTS 303'},
+            {codigo: '30032220', nome: 'TAMPAO ARTICULADO FF DN600 RUA/ESG REV08'},
+            {codigo: '30008669', nome: 'TAMPAO TIL - TUBO DE INSP E LIMP DL 100'},
+            {codigo: '30000987', nome: 'TE 90 GR ELETROFUSAO DE 315 SDR11 PE100'},
+            {codigo: '30000211', nome: 'TE DE SERV INTEGR ART DN 100 P/ DE 20'},
+            {codigo: '30008677', nome: 'TE DE SERV INTEGR ART DN 100 P/ DE 32'},
+            {codigo: '30007034', nome: 'TE DE SERV INTEGR ART DN 50 P/ DE 20'},
+            {codigo: '30003467', nome: 'TE DE SERV INTEGR ART DN 50 P/ DE 32'},
+            {codigo: '30007235', nome: 'TE DE SERV INTEGR ART DN 75 P/ DE 20'},
+            {codigo: '30001683', nome: 'TE DE SERV INTEGR ART DN 75 P/ DE 32'},
+            {codigo: '30008695', nome: 'TE FF DUCTIL C/BOLSAS JE DN 100 X 100'},
+            {codigo: '30007278', nome: 'TE FF DUCTIL C/BOLSAS JE DN 150 X 150'},
+            {codigo: '30003693', nome: 'TE FF DUCTIL C/BOLSAS JE DN 200 X 200'},
+            {codigo: '30000805', nome: 'TE FF FLANGES AGUA DN100 X 50 PN16'},
+            {codigo: '30007142', nome: 'TE FF FLANGES AGUA DN200 X 100 PN10'},
+            {codigo: '30001914', nome: 'TE FF PARA PVC - EN 12842 DN 100'},
+            {codigo: '30003730', nome: 'TE FF PARA PVC - EN 12842 DN 50'},
+            {codigo: '30000213', nome: 'TE FF PARA PVC - EN 12842 DN 75'},
+            {codigo: '30000214', nome: 'TE PVC ROSQ REFORCO MET DN 25 X 25'},
+            {codigo: '50000306', nome: 'TUBETE CURTO PVC-U AZUL DN 20'},
+            {codigo: '50000150', nome: 'TUBETE LONGO PVC-U AZUL DN 20'},
+            {codigo: '30028862', nome: 'TUBO PBA DN 50 1,00 MPA JEI/JERI CM 6M'},
+            {codigo: '30028863', nome: 'TUBO PBA DN 75 0,75 MPA JEI/JERI CM 6M'},
+            {codigo: '30007888', nome: 'TUBO PEAD AG PE 100 DE 160 PN 16'},
+            {codigo: '30001848', nome: 'TUBO PEAD DN 20 - PE 80 - 1.0 MPA'},
+            {codigo: '30007896', nome: 'TUBO PEAD DN 32 - PE 80 - 1.0 MPA'},
+            {codigo: '30028856', nome: 'TUBO PVC RIG JEI/JERI ESG DN 100 CM 6M'},
+            {codigo: '30028858', nome: 'TUBO PVC RIG JEI/JERI ESG DN 200 CM 6M'},
+            {codigo: '30028860', nome: 'TUBO PVC RIG JEI/JERI ESG DN 300 CM 6M'},
+            {codigo: '30028857', nome: 'TUBO PVC RIG P/ESG;OCR;150MM;C/VED;COLET'},
+            {codigo: '30007931', nome: 'TUBO PVC RIG PB JEI/JERI DN 50 CL 15'},
+            {codigo: '30003816', nome: 'TUBO PVC RIG PB JEI/JERI ESG DN 100'},
+            {codigo: '30007933', nome: 'TUBO PVC RIG PB JEI/JERI ESG DN 150'},
+            {codigo: '30028767', nome: 'TUBO PVC-O PN 12,5 AGUA DN 100 CM 6M'},
+            {codigo: '30028768', nome: 'TUBO PVC-O PN 12,5 AGUA DN 150 CM 6M'},
+            {codigo: '30028769', nome: 'TUBO PVC-O PN 12,5 AGUA DN 200 CM 6M'},
+            {codigo: '30028771', nome: 'TUBO PVC-O PN 12,5 AGUA DN 300 CM 6M'},
+            {codigo: '30007749', nome: 'TUBO PVC-O PN 12.5 JERI AGUA DN 150'},
+            {codigo: '30000881', nome: 'TUBO PVC-O PN 12.5 JERI AGUA DN 200'},
+            {codigo: '30007750', nome: 'TUBO PVC-O PN 12.5 JERI AGUA DN 250'},
+            {codigo: '30031773', nome: 'UNIAO PLAST P/TUBO PE DE 20 C/1 EXTR CAP'},
+            {codigo: '30031774', nome: 'UNIAO PLAST P/TUBO PE DE 32 C/1 EXTR CAP'},
+            {codigo: '30001875', nome: 'VALV GAV CM REV ELAST BB JE CAB FF DN 50'},
+            {codigo: '30007804', nome: 'VALV GAV CM REV ELAST BB JE CAB FF DN 75'},
+            {codigo: '30007805', nome: 'VALV GAV CM REV ELAST BB JE CAB FF DN100'},
+            {codigo: '30007807', nome: 'VALV GAV CM REV ELAST BB JE CAB PVC DN50'},
+            {codigo: '30007809', nome: 'VALV GAV CM REV ELAST FL CAB DN 200 PN10'},
+            {codigo: '30001877', nome: 'VALV GAV CM REV ELAST FL CAB DN 50'},
+            {codigo: '30007812', nome: 'VALV GAV CM REV ELAST FL CAB DN 75'},
+            {codigo: '30007813', nome: 'VALV GAV CM REV ELAST FL CAB ESG DN 250'},
+            {codigo: '30007820', nome: 'VALV GAV CM REV ELASTBB JE CAB FF DN300'},
+            {codigo: '30007808', nome: 'VALVULA GAV CM REV ELAST FL CAB DN 100'},
+            {codigo: '30003854', nome: 'VALVULA GAV CM REV ELAST FL CAB DN 150'},
+            {codigo: '30007984', nome: 'VENTOSA FF TRIPL FUNC FLA DN 50 PN10/16/'}
+        ];
+
+        let selectedMaterials = []; // Materiais selecionados
+        let photosList = []; // Lista para acumular as fotos
+        const loader = document.getElementById('loader');
+        const loaderText = document.getElementById('loaderText');
+        const photoCounter = document.getElementById('photoCounter');
+        const previewContainer = document.getElementById('previewContainer');
+        const form = document.getElementById('reportForm');
+
+        // Funções de Cache (LocalStorage)
+        function saveToCache() {
+            try {
+                const formData = new FormData(form);
+                const data = {};
+                
+                // Salvar todos os campos do formulário
+                for (let [key, value] of formData.entries()) {
+                    data[key] = value;
+                }
+                
+                // Tentar salvar fotos (limitando quantidade para evitar exceder limite do localStorage)
+                // localStorage tem limite de ~5-10MB dependendo do navegador
+                const photosToSave = photosList.slice(0, 5); // Limitar a 5 fotos para evitar problemas de tamanho
+                
+                const cacheData = {
+                    formData: data,
+                    photos: photosToSave,
+                    materials: selectedMaterials, // Salvar materiais selecionados
+                    timestamp: new Date().toISOString()
+                };
+                
+                const cacheString = JSON.stringify(cacheData);
+                
+                // Verificar se o tamanho é muito grande (mais de 4MB)
+                if (new Blob([cacheString]).size > 4 * 1024 * 1024) {
+                    // Se muito grande, salvar apenas dados do formulário
+                    const cacheDataSmall = {
+                        formData: data,
+                        photos: [], // Não salvar fotos se muito grande
+                        timestamp: new Date().toISOString()
+                    };
+                    localStorage.setItem('obraCache', JSON.stringify(cacheDataSmall));
+                    // Cache salvo (sem fotos devido ao tamanho)
+                } else {
+                    localStorage.setItem('obraCache', cacheString);
+                    // Cache salvo silenciosamente
+                }
+            } catch (e) {
+                // Se der erro, tentar salvar apenas dados do formulário
+                try {
+                    const formData = new FormData(form);
+                    const data = {};
+                    for (let [key, value] of formData.entries()) {
+                        data[key] = value;
+                    }
+                    const cacheDataSmall = {
+                        formData: data,
+                        photos: [],
+                        materials: selectedMaterials, // Salvar materiais mesmo sem fotos
+                        timestamp: new Date().toISOString()
+                    };
+                    localStorage.setItem('obraCache', JSON.stringify(cacheDataSmall));
+                    // Cache salvo (apenas formulário, sem fotos)
+                } catch (e2) {
+                    console.warn('Erro ao salvar no cache:', e2);
+                }
+            }
+        }
+
+        function loadFromCache() {
+            try {
+                const cached = localStorage.getItem('obraCache');
+                if (!cached) return false;
+                
+                const cacheData = JSON.parse(cached);
+                
+                // Carregar dados do formulário
+                if (cacheData.formData) {
+                    Object.keys(cacheData.formData).forEach(key => {
+                        const field = form.querySelector(`[name="${key}"]`);
+                        if (field) {
+                            field.value = cacheData.formData[key];
+                        }
+                    });
+                }
+                
+                // Carregar fotos
+                if (cacheData.photos && cacheData.photos.length > 0) {
+                    photosList = cacheData.photos;
+                    photosList.forEach(photo => {
+                        const div = document.createElement('div');
+                        div.className = "relative h-28 group rounded-lg overflow-hidden border-2 border-blue-200 shadow-sm";
+                        div.id = `thumb-${photo.id}`;
+                        div.innerHTML = `
+                            <img src="${photo.src}" class="w-full h-full object-cover">
+                            <button type="button" onclick="removePhoto(${photo.id})" class="absolute top-1 right-1 bg-red-600 text-white p-1 rounded-full shadow-lg opacity-90 hover:opacity-100">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                            </button>
+                        `;
+                        previewContainer.appendChild(div);
+                    });
+                    updateCounter();
+                }
+                
+                // Carregar materiais selecionados
+                if (cacheData.materials && cacheData.materials.length > 0) {
+                    selectedMaterials = cacheData.materials;
+                    updateSelectedMaterials();
+                }
+                
+                // Dados carregados do cache
+                return true;
+            } catch (e) {
+                console.warn('Erro ao carregar do cache:', e);
+                return false;
+            }
+        }
+
+        function clearCache() {
+            try {
+                localStorage.removeItem('obraCache');
+                // Cache limpo silenciosamente
+            } catch (e) {
+                console.warn('Erro ao limpar cache:', e);
+            }
+        }
+
+        // ============================================
+        // SISTEMA DE BUSCA E SELEÇÃO DE MATERIAIS
+        // ============================================
+        const materialSearch = document.getElementById('materialSearch');
+        const materialResults = document.getElementById('materialResults');
+        const selectedMaterialsDiv = document.getElementById('selectedMaterials');
+        const pecasHidden = document.getElementById('pecasHidden');
+
+        // Função para buscar materiais
+        function searchMaterials(query) {
+            if (!query || query.length < 2) {
+                materialResults.classList.add('hidden');
+                return;
+            }
+
+            const searchTerm = query.toLowerCase();
+            const filtered = materiaisList.filter(m => 
+                m.codigo.toLowerCase().includes(searchTerm) || 
+                m.nome.toLowerCase().includes(searchTerm)
+            ).slice(0, 10); // Limitar a 10 resultados
+
+            if (filtered.length === 0) {
+                materialResults.innerHTML = '<div class="p-3 text-gray-500 text-center">Nenhum material encontrado</div>';
+                materialResults.classList.remove('hidden');
+                return;
+            }
+
+            materialResults.innerHTML = filtered.map(m => {
+                const isSelected = selectedMaterials.some(sm => sm.codigo === m.codigo);
+                return `
+                    <div class="p-3 border-b border-gray-200 hover:bg-blue-50 cursor-pointer ${isSelected ? 'bg-green-50' : ''}" 
+                         onclick="selectMaterial('${m.codigo}', '${m.nome.replace(/'/g, "\\'")}')">
+                        <div class="font-semibold text-blue-600">${m.codigo}</div>
+                        <div class="text-sm text-gray-600">${m.nome}</div>
+                        ${isSelected ? '<span class="text-green-600 text-xs">✓ Selecionado</span>' : ''}
+                    </div>
+                `;
+            }).join('');
+            materialResults.classList.remove('hidden');
+        }
+
+        // Função para selecionar material
+        window.selectMaterial = function(codigo, nome) {
+            // Verificar se já está selecionado
+            if (selectedMaterials.some(m => m.codigo === codigo)) {
+                return;
+            }
+
+            // Adicionar à lista
+            selectedMaterials.push({ codigo, nome, quantidade: 1 });
+            updateSelectedMaterials();
+            materialSearch.value = '';
+            materialResults.classList.add('hidden');
+        };
+
+        // Função para remover material
+        window.removeMaterial = function(codigo) {
+            selectedMaterials = selectedMaterials.filter(m => m.codigo !== codigo);
+            updateSelectedMaterials();
+        };
+
+        // Função para atualizar quantidade
+        window.updateMaterialQuantity = function(codigo, quantidade) {
+            const material = selectedMaterials.find(m => m.codigo === codigo);
+            if (material) {
+                material.quantidade = Math.max(1, parseInt(quantidade) || 1);
+                updateSelectedMaterials();
+            }
+        };
+
+        // Função para atualizar visualização dos materiais selecionados
+        function updateSelectedMaterials() {
+            if (selectedMaterials.length === 0) {
+                selectedMaterialsDiv.innerHTML = '<div class="text-gray-400 text-sm">Nenhum material selecionado. Use a busca acima para adicionar.</div>';
+                pecasHidden.value = '';
+                return;
+            }
+
+            selectedMaterialsDiv.innerHTML = selectedMaterials.map(m => `
+                <div class="bg-white border-2 border-blue-200 rounded-lg p-3 flex items-center justify-between gap-3 shadow-sm">
+                    <div class="flex-1">
+                        <div class="font-semibold text-blue-700">${m.codigo}</div>
+                        <div class="text-sm text-gray-600">${m.nome}</div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label class="text-xs text-gray-500">Qtd:</label>
+                        <input type="number" min="1" value="${m.quantidade}" 
+                               onchange="updateMaterialQuantity('${m.codigo}', this.value)"
+                               class="w-16 p-1 border rounded text-center text-sm">
+                    </div>
+                    <button onclick="removeMaterial('${m.codigo}')" 
+                            class="text-red-600 hover:text-red-800 p-1">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+            `).join('');
+
+            // Atualizar campo oculto com formato para envio
+            pecasHidden.value = selectedMaterials.map(m => 
+                `${m.quantidade}x ${m.codigo} - ${m.nome}`
+            ).join('\n');
+        }
+
+        // Event listeners
+        materialSearch.addEventListener('input', (e) => {
+            searchMaterials(e.target.value);
+        });
+
+        materialSearch.addEventListener('focus', () => {
+            if (materialSearch.value.length >= 2) {
+                searchMaterials(materialSearch.value);
+            }
+        });
+
+        // Fechar resultados ao clicar fora
+        document.addEventListener('click', (e) => {
+            if (!materialSearch.contains(e.target) && !materialResults.contains(e.target)) {
+                materialResults.classList.add('hidden');
+            }
+        });
+
+        // Inicializar
+        updateSelectedMaterials();
+
+        // Carregar dados do cache ao iniciar
+        const dataLoaded = loadFromCache();
+        if (!dataLoaded) {
+            // Se não houver cache, definir data atual
+        document.getElementById('form_data').valueAsDate = new Date();
+        }
+
+        // Salvar automaticamente quando qualquer campo mudar
+        form.addEventListener('input', () => {
+            saveToCache();
+        });
+
+        form.addEventListener('change', () => {
+            saveToCache();
+        });
+
+        // Funções para abrir câmera ou galeria
+        function openCamera() {
+            const input = document.getElementById('photoInput');
+            input.setAttribute('capture', 'environment');
+            input.removeAttribute('multiple');
+            input.click();
+        }
+
+        function openGallery() {
+            const input = document.getElementById('photoInput');
+            input.removeAttribute('capture');
+            input.setAttribute('multiple', 'multiple');
+            input.click();
+        }
+
+        // Manipulação de Múltiplas Fotos
+        document.getElementById('photoInput').addEventListener('change', async (e) => {
+            const files = Array.from(e.target.files);
+            if (files.length === 0) return;
+
+            loader.style.display = 'flex';
+            loaderText.innerText = "Obtendo GPS e processando fotos...";
+
+            try {
+                const pos = await getCurrentPosition();
+                const address = await getAddress(pos.coords.latitude, pos.coords.longitude);
+                const dateTime = new Date().toLocaleString('pt-BR');
+
+                for (const file of files) {
+                    const watermarkedImg = await applyWatermark(file, address, dateTime);
+                    const photoId = Date.now() + Math.random();
+                    
+                    // Adicionar à lista global
+                    photosList.push({ id: photoId, src: watermarkedImg });
+                    
+                    // Criar elemento de pré-visualização com botão de remover
+                    const div = document.createElement('div');
+                    div.className = "relative h-28 group rounded-lg overflow-hidden border-2 border-blue-200 shadow-sm";
+                    div.id = `thumb-${photoId}`;
+                    div.innerHTML = `
+                        <img src="${watermarkedImg}" class="w-full h-full object-cover">
+                        <button type="button" onclick="removePhoto(${photoId})" class="absolute top-1 right-1 bg-red-600 text-white p-1 rounded-full shadow-lg opacity-90 hover:opacity-100">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+                    `;
+                    previewContainer.appendChild(div);
+                }
+                updateCounter(); // Já salva o cache dentro da função
+            } catch (err) {
+                console.error(err);
+                alert("Erro ao capturar fotos. Verifique as permissões de GPS.");
+            } finally {
+                loader.style.display = 'none';
+                e.target.value = ''; // Limpa o input para permitir selecionar o mesmo ficheiro se necessário
+            }
+        });
+
+        function removePhoto(id) {
+            photosList = photosList.filter(p => p.id !== id);
+            const el = document.getElementById(`thumb-${id}`);
+            if (el) el.remove();
+            updateCounter(); // Já salva o cache dentro da função
+        }
+
+        function updateCounter() {
+            photoCounter.innerText = `${photosList.length} Foto${photosList.length !== 1 ? 's' : ''}`;
+            saveToCache(); // Salvar cache quando contador for atualizado
+        }
+
+        function getCurrentPosition() {
+            return new Promise((resolve, reject) => {
+                navigator.geolocation.getCurrentPosition(resolve, reject, { 
+                    enableHighAccuracy: true,
+                    timeout: 10000 
+                });
+            });
+        }
+
+        async function getAddress(lat, lon) {
+            try {
+                const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`);
+                const data = await response.json();
+                const street = data.address.road || "Rua não identificada";
+                const city = data.address.city || data.address.town || data.address.village || "";
+                return `${street}${city ? ' - ' + city : ''}`;
+            } catch {
+                return `Latitude: ${lat.toFixed(4)}, Longitude: ${lon.toFixed(4)}`;
+            }
+        }
+
+        function applyWatermark(file, address, dateTime) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        const ctx = canvas.getContext('2d');
+                        
+                        // Redimensionar para não estourar a memória (max 1200px)
+                        const maxW = 1200;
+                        const scale = Math.min(1, maxW / img.width);
+                        canvas.width = img.width * scale;
+                        canvas.height = img.height * scale;
+                        
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        
+                        // Carimbo de fundo
+                        const h = canvas.height * 0.08;
+                        ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+                        ctx.fillRect(0, canvas.height - h, canvas.width, h);
+                        
+                        // Texto do Carimbo
+                        ctx.fillStyle = '#FFFFFF';
+                        const fontSize = Math.max(16, Math.floor(canvas.width * 0.025));
+                        ctx.font = `bold ${fontSize}px Arial`;
+                        ctx.fillText(`LOCAL: ${address.toUpperCase()}`, 20, canvas.height - (h * 0.6));
+                        ctx.font = `${fontSize * 0.9}px Arial`;
+                        ctx.fillText(`DATA/HORA: ${dateTime}`, 20, canvas.height - (h * 0.25));
+                        
+                        resolve(canvas.toDataURL('image/jpeg', 0.8));
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // Verificar se está rodando localmente (file://)
+        const isLocalFile = window.location.protocol === 'file:';
+
+        // Função auxiliar para carregar imagens com tratamento de CORS
+        function loadImage(src) {
+            return new Promise((resolve, reject) => {
+                // Se for arquivo local, converter para base64
+                if (isLocalFile && src.startsWith('./') || !src.startsWith('http')) {
+                    // Tentar carregar como blob
+                    fetch(src)
+                        .then(response => response.blob())
+                        .then(blob => {
+                            const reader = new FileReader();
+                            reader.onload = () => {
+                                const img = new Image();
+                                img.onload = () => resolve(img);
+                                img.onerror = () => {
+                                    console.warn('Imagem não carregada:', src);
+                                    resolve(null);
+                                };
+                                img.src = reader.result;
+                            };
+                            reader.onerror = () => {
+                                console.warn('Erro ao ler imagem:', src);
+                                resolve(null);
+                            };
+                            reader.readAsDataURL(blob);
+                        })
+                        .catch(() => {
+                            // Se falhar, tentar carregar diretamente
+                            const img = new Image();
+                            img.onload = () => resolve(img);
+                            img.onerror = () => {
+                                console.warn('Imagem não carregada:', src);
+                                resolve(null);
+                            };
+                            img.src = src;
+                        });
+                } else {
+                    // Para URLs externas, usar crossOrigin
+                    const img = new Image();
+                    img.crossOrigin = 'anonymous';
+                    img.onload = () => resolve(img);
+                    img.onerror = () => {
+                        console.warn('Imagem não carregada:', src);
+                        resolve(null);
+                    };
+                    img.src = src;
+                }
+            });
+        }
+
+        // Função para garantir que todas as imagens estejam carregadas
+        async function waitForImages(element) {
+            const images = element.querySelectorAll('img');
+            console.log('Aguardando carregamento de', images.length, 'imagens...');
+            
+            const loadPromises = Array.from(images).map((img, index) => {
+                return new Promise((resolve) => {
+                    // Verificar se já está carregado
+                    if (img.complete && img.naturalWidth > 0) {
+                        console.log(`Imagem ${index + 1} já carregada`);
+                        resolve();
+                        return;
+                    }
+                    
+                    // Aguardar carregamento
+                    let resolved = false;
+                    const resolveOnce = () => {
+                        if (!resolved) {
+                            resolved = true;
+                            console.log(`Imagem ${index + 1} carregada`);
+                            resolve();
+                        }
+                    };
+                    
+                    img.onload = resolveOnce;
+                    img.onerror = () => {
+                        console.warn(`Erro ao carregar imagem ${index + 1}`);
+                        resolveOnce();
+                    };
+                    
+                    // Timeout de segurança (5 segundos)
+                    setTimeout(() => {
+                        if (!resolved) {
+                            console.warn(`Timeout ao carregar imagem ${index + 1}`);
+                        }
+                        resolveOnce();
+                    }, 5000);
+                    
+                    // Forçar recarregamento se necessário
+                    if (!img.src || img.src === '') {
+                        console.warn(`Imagem ${index + 1} sem src`);
+                        resolveOnce();
+                    }
+                });
+            });
+            
+            await Promise.all(loadPromises);
+            
+            // Verificar se todas as imagens estão realmente carregadas
+            let allLoaded = true;
+            images.forEach((img, index) => {
+                if (!img.complete || img.naturalWidth === 0) {
+                    console.warn(`Imagem ${index + 1} não está completamente carregada`);
+                    allLoaded = false;
+                }
+            });
+            
+            console.log('Todas as imagens carregadas?', allLoaded);
+            
+            // Aguardar um pouco mais para garantir renderização
+            await new Promise(resolve => setTimeout(resolve, 1000));
+        }
+
+        window.generatePDF = async function generatePDF() {
+            try {
+            if (photosList.length === 0) {
+                if (!confirm("Deseja gerar o relatório sem fotos?")) return;
+            }
+
+                // Verificar se as bibliotecas estão carregadas
+                if (typeof window.jspdf === 'undefined') {
+                    throw new Error('jsPDF não está carregado. Recarregue a página.');
+                }
+                if (typeof html2canvas === 'undefined') {
+                    throw new Error('html2canvas não está carregado. Recarregue a página.');
+            }
+
+            const { jsPDF } = window.jspdf;
+            const form = document.getElementById('reportForm');
+            const data = new FormData(form);
+
+            loader.style.display = 'flex';
+                loaderText.innerText = "Preparando dados...";
+
+            // Mapeamento dos dados
+            const fields = {
+                    'pdf_contrato': '4600062694',
+                    'pdf_tipo_obra': data.get('tipo_obra') || '---',
+                    'pdf_os': data.get('os') || '---',
+                'pdf_data': data.get('data') ? data.get('data').split('-').reverse().join('/') : '---',
+                    'pdf_local': data.get('local') || '---',
+                    'pdf_encarregado': data.get('encarregado') || '---',
+                    'pdf_equipe': data.get('equipe') || '---',
+                    'pdf_extensao': data.get('extensao') || '---',
+                    'pdf_diametro': data.get('diametro') || '---',
+                    'pdf_material': data.get('material') || '---',
+                    'pdf_pavimento': data.get('pavimento') || '---',
+                    'pdf_pv': data.get('pv') || '---',
+                    'pdf_lig_novas': data.get('lig_novas') || '---',
+                    'pdf_lig_trocadas': data.get('lig_trocadas') || '---',
+                    'pdf_pecas': data.get('pecas') || '---',
+                    'pdf_interferencias': data.get('interferencias') || '---'
+                };
+
+                // Preencher campos do PDF
+            for (let id in fields) {
+                const el = document.getElementById(id);
+                    if (el) {
+                        el.innerText = fields[id] || '---';
+                    }
+            }
+
+                // Preparar e carregar fotos para PDF
+                loaderText.innerText = "Preparando e carregando fotos...";
+            const photoGrid = document.getElementById('pdfPhotoGrid');
+                if (photoGrid && photosList.length > 0) {
+            photoGrid.innerHTML = '';
+            
+            // Carregar cada foto antes de adicionar ao DOM
+            for (let i = 0; i < photosList.length; i++) {
+                const item = photosList[i];
+                const card = document.createElement('div');
+                card.className = "photo-card";
+                const img = document.createElement('img');
+                
+                // Garantir que a imagem está em base64 ou URL válida
+                img.src = item.src;
+                img.style.width = '100%';
+                img.style.height = 'auto';
+                img.style.display = 'block';
+                img.style.objectFit = 'contain';
+                
+                // Aguardar carregamento da imagem antes de continuar
+                await new Promise((resolve) => {
+                    if (img.complete && img.naturalWidth > 0) {
+                        resolve();
+                    } else {
+                        img.onload = () => {
+                            console.log(`Foto ${i+1} carregada`);
+                            resolve();
+                        };
+                        img.onerror = () => {
+                            console.warn(`Erro ao carregar foto ${i+1}`);
+                            resolve(); // Continuar mesmo se falhar
+                        };
+                        setTimeout(resolve, 5000); // Timeout de 5 segundos
+                    }
+                });
+                
+                const p = document.createElement('p');
+                p.style.cssText = 'font-size: 9px; margin-top: 5px; font-weight: bold; text-align: center; text-transform: uppercase; color: #1e3a8a; font-family: Arial, sans-serif;';
+                p.textContent = `Evidência Fotográfica ${i+1}`;
+                card.appendChild(img);
+                card.appendChild(p);
+                photoGrid.appendChild(card);
+            }
+            
+            console.log('Todas as fotos preparadas:', photoGrid.children.length);
+                }
+
+                // Carregar logo PRIMEIRO e garantir que está carregado
+                loaderText.innerText = "Carregando logo...";
+                const pdfLogo = document.getElementById('pdf-logo');
+                if (pdfLogo) {
+                    try {
+                        // Tentar carregar o logo de várias formas
+                        let logoLoaded = false;
+                        
+                        // Método 1: Se já está carregado
+                        if (pdfLogo.complete && pdfLogo.naturalWidth > 0) {
+                            logoLoaded = true;
+                            console.log('Logo já estava carregado');
+                        } else {
+                            // Método 2: Carregar via fetch e converter para base64
+                            try {
+                                const response = await fetch('logo.png');
+                                const blob = await response.blob();
+                                const reader = new FileReader();
+                                const logoDataUrl = await new Promise((resolve, reject) => {
+                                    reader.onload = () => resolve(reader.result);
+                                    reader.onerror = reject;
+                                    reader.readAsDataURL(blob);
+                                });
+                                pdfLogo.src = logoDataUrl;
+                                
+                                // Aguardar carregamento
+                                await new Promise((resolve) => {
+                                    if (pdfLogo.complete) {
+                                        resolve();
+                                    } else {
+                                        pdfLogo.onload = () => resolve();
+                                        pdfLogo.onerror = () => resolve(); // Continuar mesmo se falhar
+                                        setTimeout(resolve, 3000);
+                                    }
+                                });
+                                logoLoaded = pdfLogo.complete && pdfLogo.naturalWidth > 0;
+                                console.log('Logo carregado via fetch:', logoLoaded);
+                            } catch (fetchError) {
+                                console.warn('Erro ao carregar logo via fetch:', fetchError);
+                                // Método 3: Tentar carregar diretamente
+                                pdfLogo.src = 'logo.png';
+                                await new Promise((resolve) => {
+                                    if (pdfLogo.complete) {
+                                        resolve();
+                                    } else {
+                                        pdfLogo.onload = () => resolve();
+                                        pdfLogo.onerror = () => resolve();
+                                        setTimeout(resolve, 3000);
+                                    }
+                                });
+                                logoLoaded = pdfLogo.complete && pdfLogo.naturalWidth > 0;
+                            }
+                        }
+                        
+                        if (!logoLoaded) {
+                            console.warn('Logo não pôde ser carregado completamente');
+                        }
+                    } catch (e) {
+                        console.warn('Erro ao carregar logo:', e);
+                    }
+                }
+
+                const pdf = new jsPDF({
+                    orientation: 'portrait',
+                    unit: 'mm',
+                    format: 'a4'
+                });
+            
+            // Página 1: Dados
+                loaderText.innerText = "Gerando página de dados...";
+            const p1 = document.getElementById('pdfContent');
+                if (!p1) {
+                    throw new Error('Template do PDF não encontrado!');
+                }
+                
+                // Mostrar template de forma visível para html2canvas
+            p1.style.display = 'block';
+                p1.style.visibility = 'visible';
+                p1.style.position = 'absolute';
+                p1.style.left = '0';
+                p1.style.top = '0';
+                p1.style.width = '210mm';
+                p1.style.height = 'auto';
+                p1.style.zIndex = '9999';
+                p1.style.opacity = '1';
+                
+                // Forçar reflow
+                p1.offsetHeight;
+                
+                // Aguardar renderização inicial
+                await new Promise(resolve => setTimeout(resolve, 500));
+                
+                // Verificar se o template está visível
+                const rect = p1.getBoundingClientRect();
+                console.log('Template visível:', rect.width, 'x', rect.height, 'posição:', rect.left, rect.top);
+                
+                if (rect.width === 0 || rect.height === 0) {
+                    throw new Error('Template não está visível. Verifique o CSS.');
+                }
+                
+                // Aguardar TODAS as imagens carregarem completamente
+                loaderText.innerText = "Aguardando carregamento de imagens...";
+                await waitForImages(p1);
+                
+                // Verificar novamente se as imagens estão carregadas
+                const allImages = p1.querySelectorAll('img');
+                let imagesReady = true;
+                allImages.forEach((img, i) => {
+                    if (!img.complete || img.naturalWidth === 0) {
+                        console.warn(`Imagem ${i+1} não está pronta:`, img.src);
+                        imagesReady = false;
+                    }
+                });
+                
+                if (!imagesReady) {
+                    console.warn('Algumas imagens não estão prontas, mas continuando...');
+                }
+                
+                // Aguardar mais um pouco para garantir renderização completa
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                
+                loaderText.innerText = "Capturando página de dados...";
+                
+                // Configuração do html2canvas baseada no protocolo
+                const canvasOptions = {
+                    scale: 1.5,
+                    useCORS: !isLocalFile, // Desabilitar CORS para arquivos locais
+                    allowTaint: isLocalFile, // Permitir taint para arquivos locais
+                    logging: false,
+                    backgroundColor: '#ffffff',
+                    width: p1.offsetWidth,
+                    height: p1.offsetHeight,
+                    foreignObjectRendering: true
+                };
+                
+                console.log('Iniciando captura do canvas...');
+                const canvas1 = await html2canvas(p1, canvasOptions);
+                
+                if (!canvas1) {
+                    throw new Error('Falha ao capturar a página de dados');
+                }
+                
+                console.log('Canvas capturado:', canvas1.width, 'x', canvas1.height);
+                
+                // Converter canvas para imagem com tratamento de erro
+                let imgData1;
+                try {
+                    imgData1 = canvas1.toDataURL('image/png', 0.95);
+                    console.log('Imagem convertida com sucesso, tamanho:', imgData1.length);
+                } catch (e) {
+                    console.warn('Erro ao converter canvas (tentativa 1):', e);
+                    // Se falhar por CORS, tentar sem qualidade
+                    try {
+                        imgData1 = canvas1.toDataURL('image/png');
+                        console.log('Imagem convertida sem qualidade');
+                    } catch (e2) {
+                        console.warn('Erro ao converter canvas (tentativa 2):', e2);
+                        // Se ainda falhar, criar um canvas limpo
+                        const cleanCanvas = document.createElement('canvas');
+                        cleanCanvas.width = canvas1.width;
+                        cleanCanvas.height = canvas1.height;
+                        const ctx = cleanCanvas.getContext('2d');
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, cleanCanvas.width, cleanCanvas.height);
+                        try {
+                            ctx.drawImage(canvas1, 0, 0);
+                            imgData1 = cleanCanvas.toDataURL('image/png', 0.95);
+                            console.log('Canvas limpo criado com sucesso');
+                        } catch (e3) {
+                            console.error('Erro ao desenhar no canvas limpo:', e3);
+                            throw new Error('Não foi possível converter a imagem para o PDF. Verifique o console para mais detalhes.');
+                        }
+                    }
+                }
+                
+                if (!imgData1 || imgData1.length < 100) {
+                    throw new Error('A imagem gerada está vazia ou inválida');
+                }
+                
+                const imgWidth = 210; // A4 width in mm
+                const imgHeight = (canvas1.height * imgWidth) / canvas1.width;
+                
+                console.log('Adicionando imagem ao PDF:', imgWidth, 'x', imgHeight, 'mm');
+                pdf.addImage(imgData1, 'PNG', 0, 0, imgWidth, imgHeight);
+                console.log('Imagem adicionada ao PDF com sucesso');
+                
+                // Ocultar template
+            p1.style.display = 'none';
+                p1.style.position = 'static';
+                p1.style.visibility = 'hidden';
+
+                // Páginas de fotos
+            if (photosList.length > 0) {
+                    loaderText.innerText = "Gerando página de fotos...";
+                pdf.addPage();
+                const p2 = document.getElementById('pdfPhotosPage');
+                    if (p2) {
+                p2.style.display = 'block';
+                        p2.style.visibility = 'visible';
+                        p2.style.position = 'fixed';
+                        p2.style.left = '0';
+                        p2.style.top = '0';
+                        p2.style.zIndex = '9999';
+                        
+                        await new Promise(resolve => setTimeout(resolve, 300));
+                        await waitForImages(p2);
+                        await new Promise(resolve => setTimeout(resolve, 500));
+                        
+                        loaderText.innerText = "Capturando página de fotos...";
+                        const canvasOptions2 = {
+                            scale: 1.5,
+                            useCORS: !isLocalFile,
+                            allowTaint: isLocalFile,
+                            logging: false,
+                            backgroundColor: '#ffffff',
+                            width: p2.offsetWidth,
+                            height: p2.offsetHeight,
+                            foreignObjectRendering: true
+                        };
+                        const canvas2 = await html2canvas(p2, canvasOptions2);
+                        
+                        if (canvas2) {
+                            let imgData2;
+                            try {
+                                imgData2 = canvas2.toDataURL('image/png', 0.95);
+                            } catch (e) {
+                                try {
+                                    imgData2 = canvas2.toDataURL('image/png');
+                                } catch (e2) {
+                                    const cleanCanvas = document.createElement('canvas');
+                                    cleanCanvas.width = canvas2.width;
+                                    cleanCanvas.height = canvas2.height;
+                                    const ctx = cleanCanvas.getContext('2d');
+                                    ctx.fillStyle = '#ffffff';
+                                    ctx.fillRect(0, 0, cleanCanvas.width, cleanCanvas.height);
+                                    ctx.drawImage(canvas2, 0, 0);
+                                    imgData2 = cleanCanvas.toDataURL('image/png', 0.95);
+                                }
+                            }
+                            const imgWidth2 = 210;
+                            const imgHeight2 = (canvas2.height * imgWidth2) / canvas2.width;
+                            pdf.addImage(imgData2, 'PNG', 0, 0, imgWidth2, imgHeight2);
+                        }
+                        
+                p2.style.display = 'none';
+                        p2.style.position = 'static';
+                        p2.style.visibility = 'hidden';
+                    }
+                }
+
+                loaderText.innerText = "Finalizando PDF...";
+                
+                // Verificar se o PDF tem conteúdo
+                const pageCount = pdf.internal.getNumberOfPages();
+                console.log('Número de páginas no PDF:', pageCount);
+                
+                if (pageCount === 0) {
+                    throw new Error('PDF está vazio. Nenhuma página foi adicionada.');
+            }
+
+            const fileName = `RDO_${(data.get('os') || 'SABESP').replace(/\//g,'-')}_${data.get('data') || 'DATA'}.pdf`;
+                
+                // Gerar o PDF como blob primeiro
+                const pdfBlob = pdf.output('blob');
+                console.log('PDF gerado como blob, tamanho:', pdfBlob.size, 'bytes');
+                
+                // Criar URL do blob
+                const pdfUrl = URL.createObjectURL(pdfBlob);
+                
+                // Tentar salvar o PDF
+                try {
+            pdf.save(fileName);
+                    console.log('PDF salvo com sucesso:', fileName);
+                    
+                    // Também abrir em nova aba para visualização
+                    setTimeout(() => {
+                        window.open(pdfUrl, '_blank');
+                    }, 500);
+                } catch (saveError) {
+                    console.error('Erro ao salvar PDF, usando método alternativo:', saveError);
+                    // Método alternativo: criar link de download
+                    const link = document.createElement('a');
+                    link.href = pdfUrl;
+                    link.download = fileName;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    
+                    // Abrir em nova aba também
+                    window.open(pdfUrl, '_blank');
+                }
+                
+                // Limpar URL após um tempo
+                setTimeout(() => {
+                    URL.revokeObjectURL(pdfUrl);
+                }, 10000);
+                
+                loader.style.display = 'none';
+                
+                // Limpar cache após gerar PDF com sucesso
+                clearCache();
+                
+                // Limpar formulário
+                form.reset();
+                photosList = [];
+                if (previewContainer) previewContainer.innerHTML = '';
+                updateCounter();
+                
+                // Definir data atual
+                const dataField = document.getElementById('form_data');
+                if (dataField) dataField.valueAsDate = new Date();
+                
+                alert('PDF gerado com sucesso! O arquivo foi baixado.\n\nNome: ' + fileName);
+                
+                // Perguntar se deseja enviar para WhatsApp
+                if (confirm('Deseja enviar o PDF para o grupo do WhatsApp?')) {
+                    await sendToWhatsApp(pdfBlob);
+                }
+            } catch (error) {
+                console.error('Erro ao gerar PDF:', error);
+            loader.style.display = 'none';
+                
+                // Restaurar templates
+                const p1 = document.getElementById('pdfContent');
+                if (p1) {
+                    p1.style.display = 'none';
+                    p1.style.position = 'static';
+                    p1.style.visibility = 'hidden';
+                }
+                const p2 = document.getElementById('pdfPhotosPage');
+                if (p2) {
+                    p2.style.display = 'none';
+                    p2.style.position = 'static';
+                    p2.style.visibility = 'hidden';
+                }
+                
+                alert('Erro ao gerar PDF!\n\n' + error.message + '\n\nVerifique o console (F12) para mais detalhes.');
+            }
+        }
+
+        // Registrar Service Worker para PWA (apenas se não for file://)
+        if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
+            window.addEventListener('load', () => {
+                // Usar caminho relativo para funcionar no GitHub Pages
+                const swPath = './sw.js';
+                navigator.serviceWorker.register(swPath)
+                    .then((registration) => {
+                        console.log('Service Worker registrado com sucesso:', registration.scope);
+                        
+                        // Verificar atualizações periodicamente
+                        setInterval(() => {
+                            registration.update();
+                        }, 60000); // Verificar a cada minuto
+                    })
+                    .catch((error) => {
+                        console.log('Erro ao registrar Service Worker:', error);
+                        // Tentar com caminho absoluto como fallback
+                        navigator.serviceWorker.register('/sw.js').catch(err => {
+                            console.log('Erro ao registrar com caminho absoluto:', err);
+                        });
+                    });
+            });
+        } else if (window.location.protocol === 'file:') {
+            console.log('Service Worker desabilitado para arquivos locais (file://). Use um servidor HTTP para PWA completo.');
+        }
+
+        // Detectar se o app está instalado
+        let deferredPrompt;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            // Prevenir o prompt automático
+            e.preventDefault();
+            deferredPrompt = e;
+            
+            // Mostrar botão de instalação (opcional)
+            const installButton = document.createElement('button');
+            installButton.textContent = 'Instalar App';
+            installButton.className = 'fixed bottom-4 right-4 bg-blue-600 text-white px-4 py-2 rounded-lg shadow-lg z-50';
+            installButton.style.display = 'none';
+            installButton.onclick = async () => {
+                if (deferredPrompt) {
+                    deferredPrompt.prompt();
+                    const { outcome } = await deferredPrompt.userChoice;
+                    console.log(`Resultado da instalação: ${outcome}`);
+                    deferredPrompt = null;
+                    installButton.remove();
+                }
+            };
+            document.body.appendChild(installButton);
+            
+            // Mostrar botão após alguns segundos
+            setTimeout(() => {
+                if (deferredPrompt) {
+                    installButton.style.display = 'block';
+                }
+            }, 3000);
+        });
+
+        // Detectar se o app foi instalado
+        window.addEventListener('appinstalled', () => {
+            console.log('PWA instalado com sucesso');
+            deferredPrompt = null;
+        });
+
+        // Função do botão de salvar no Google Drive (usa script se disponível)
+        window.saveToGoogleDriveButton = async function() {
+            // Verificar se tem script do Google Apps Script configurado
+            if (window.GOOGLE_SCRIPT_CONFIG && window.GOOGLE_SCRIPT_CONFIG.WEB_APP_URL) {
+                await window.saveToGoogleDriveSimple();
+            } else if (window.saveToGoogleDrive) {
+                // Usar API direta se configurada
+                await window.saveToGoogleDrive();
+            } else {
+                alert('Google Drive não configurado!\n\nConfigure em:\n1. google-drive-script.js (mais fácil)\n2. Ou config.js (API direta)\n\nVeja GOOGLE_APPS_SCRIPT.md para instruções');
+            }
+        };
+
+        // ============================================
+        // INTEGRAÇÃO COM GOOGLE DRIVE
+        // ============================================
+        
+        let tokenClient = null;
+        let accessToken = null;
+
+        // Variáveis globais para controle de carregamento
+        let gapiLoaded = false;
+        let gisLoaded = false;
+        
+        // Função para verificar se pode habilitar botões
+        function maybeEnableButtons() {
+            if (gapiLoaded && gisLoaded && window.CONFIG && window.CONFIG.GOOGLE_DRIVE.CLIENT_ID) {
+                initializeGapi();
+            }
+        }
+        
+        // Atualizar callbacks se já foram definidos
+        if (typeof window.gapiLoadedCallback === 'function') {
+            const originalGapiCallback = window.gapiLoadedCallback;
+            window.gapiLoadedCallback = function() {
+                originalGapiCallback();
+                gapiLoaded = true;
+                maybeEnableButtons();
+            };
+        }
+        
+        if (typeof window.gisLoadedCallback === 'function') {
+            const originalGisCallback = window.gisLoadedCallback;
+            window.gisLoadedCallback = function() {
+                originalGisCallback();
+                gisLoaded = true;
+                maybeEnableButtons();
+            };
+        }
+
+        function maybeEnableButtons() {
+            if (gapiLoaded && gisLoaded && window.CONFIG && window.CONFIG.GOOGLE_DRIVE.CLIENT_ID) {
+                initializeGapi();
+            }
+        }
+
+        function initializeGapi() {
+            if (!window.CONFIG || !window.CONFIG.GOOGLE_DRIVE.CLIENT_ID) {
+                console.warn('Google Drive não configurado. Configure o CLIENT_ID em config.js');
+                return;
+            }
+
+            if (typeof gapi === 'undefined' || typeof google === 'undefined') {
+                console.warn('Google APIs não carregadas');
+                return;
+            }
+
+            gapi.load('client', async () => {
+                try {
+                    await gapi.client.init({
+                        apiKey: window.CONFIG.GOOGLE_DRIVE.API_KEY || '',
+                        discoveryDocs: ['https://www.googleapis.com/discovery/v1/apis/drive/v3/rest']
+                    });
+
+                    tokenClient = google.accounts.oauth2.initTokenClient({
+                        client_id: window.CONFIG.GOOGLE_DRIVE.CLIENT_ID,
+                        scope: window.CONFIG.GOOGLE_DRIVE.SCOPES,
+                        callback: (response) => {
+                            if (response.error) {
+                                console.error('Erro na autenticação:', response.error);
+                                showDriveStatus('Erro na autenticação do Google Drive', 'error');
+                                return;
+                            }
+                            accessToken = response.access_token;
+                            showDriveStatus('Conectado ao Google Drive!', 'success');
+                        }
+                    });
+                } catch (error) {
+                    console.error('Erro ao inicializar Google API:', error);
+                }
+            });
+        }
+
+        // Função para autenticar no Google Drive
+        function authenticateGoogleDrive() {
+            return new Promise((resolve, reject) => {
+                if (!tokenClient) {
+                    if (!window.CONFIG || !window.CONFIG.GOOGLE_DRIVE.CLIENT_ID) {
+                        reject(new Error('Google Drive não configurado. Configure o CLIENT_ID em config.js'));
+                        return;
+                    }
+                    initializeGapi();
+                    setTimeout(() => {
+                        if (tokenClient) {
+                            tokenClient.requestAccessToken({ prompt: 'consent' });
+                            setTimeout(() => {
+                                if (accessToken) resolve(accessToken);
+                                else reject(new Error('Falha na autenticação'));
+                            }, 1000);
+                        } else {
+                            reject(new Error('Falha ao inicializar Google Drive'));
+                        }
+                    }, 500);
+                } else {
+                    if (accessToken) {
+                        resolve(accessToken);
+                    } else {
+                        tokenClient.requestAccessToken({ prompt: 'consent' });
+                        setTimeout(() => {
+                            if (accessToken) resolve(accessToken);
+                            else reject(new Error('Falha na autenticação'));
+                        }, 1000);
+                    }
+                }
+            });
+        }
+
+        // Criar ou obter pasta no Google Drive
+        async function getOrCreateFolder(folderName, parentFolderId = null) {
+            try {
+                const parentId = parentFolderId || window.CONFIG.GOOGLE_DRIVE.ROOT_FOLDER_ID || 'root';
+                
+                // Buscar pasta existente
+                let query = `name='${folderName.replace(/'/g, "\\'")}' and mimeType='application/vnd.google-apps.folder' and trashed=false and '${parentId}' in parents`;
+
+                const response = await gapi.client.drive.files.list({
+                    q: query,
+                    fields: 'files(id, name)',
+                    spaces: 'drive'
+                });
+
+                if (response.result.files && response.result.files.length > 0) {
+                    return response.result.files[0].id;
+                }
+
+                // Criar nova pasta
+                const folderMetadata = {
+                    name: folderName,
+                    mimeType: 'application/vnd.google-apps.folder',
+                    parents: [parentId]
+                };
+
+                const createResponse = await gapi.client.drive.files.create({
+                    resource: folderMetadata,
+                    fields: 'id'
+                });
+
+                return createResponse.result.id;
+            } catch (error) {
+                console.error('Erro ao criar/obter pasta:', error);
+                throw error;
+            }
+        }
+
+        // Upload de arquivo para o Google Drive
+        async function uploadFileToDrive(fileName, fileBlob, mimeType, folderId) {
+            try {
+                const metadata = {
+                    name: fileName,
+                    parents: folderId ? [folderId] : []
+                };
+
+                // Método 1: Tentar com gapi.client (se disponível)
+                if (gapi.client && gapi.client.drive) {
+                    try {
+                        const file = await gapi.client.request({
+                            path: 'https://www.googleapis.com/upload/drive/v3/files',
+                            method: 'POST',
+                            params: {
+                                uploadType: 'multipart',
+                                fields: 'id'
+                            },
+                            headers: {
+                                'Content-Type': 'multipart/related; boundary="----WebKitFormBoundary7MA4YWxkTrZu0gW"'
+                            },
+                            body: createMultipartBody(metadata, fileBlob, mimeType)
+                        });
+                        return file.result.id;
+                    } catch (gapiError) {
+                        console.warn('Erro com gapi.client, tentando fetch:', gapiError);
+                    }
+                }
+
+                // Método 2: Usar fetch diretamente (mais confiável)
+                const boundary = '----WebKitFormBoundary' + Date.now();
+                const multipartBody = createMultipartBody(metadata, fileBlob, mimeType, boundary);
+
+                const response = await fetch(`https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': 'Bearer ' + accessToken,
+                        'Content-Type': `multipart/related; boundary="${boundary}"`
+                    },
+                    body: multipartBody
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({ error: { message: 'Erro desconhecido' } }));
+                    throw new Error(errorData.error?.message || 'Erro ao fazer upload');
+                }
+
+                const result = await response.json();
+                return result.id;
+            } catch (error) {
+                console.error('Erro ao fazer upload:', error);
+                throw new Error('Erro ao fazer upload: ' + (error.message || error));
+            }
+        }
+
+        // Criar corpo multipart para upload
+        async function createMultipartBody(metadata, fileBlob, mimeType, boundary = '----WebKitFormBoundary' + Date.now()) {
+            const delimiter = '\r\n--' + boundary + '\r\n';
+            const closeDelim = '\r\n--' + boundary + '--';
+
+            const metadataPart = delimiter +
+                'Content-Type: application/json\r\n\r\n' +
+                JSON.stringify(metadata);
+
+            // Converter blob para base64
+            const base64 = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const base64String = reader.result.includes(',') ? reader.result.split(',')[1] : reader.result;
+                    resolve(base64String);
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(fileBlob);
+            });
+
+            const filePart = delimiter +
+                'Content-Type: ' + mimeType + '\r\n\r\n' +
+                base64 +
+                closeDelim;
+            
+            return metadataPart + filePart;
+        }
+
+        // Converter base64 para blob
+        function base64ToBlob(base64, mimeType) {
+            const byteCharacters = atob(base64.split(',')[1] || base64);
+            const byteNumbers = new Array(byteCharacters.length);
+            for (let i = 0; i < byteCharacters.length; i++) {
+                byteNumbers[i] = byteCharacters.charCodeAt(i);
+            }
+            const byteArray = new Uint8Array(byteNumbers);
+            return new Blob([byteArray], { type: mimeType });
+        }
+
+        // Salvar dados no Google Drive
+        async function saveToGoogleDrive() {
+            try {
+                loader.style.display = 'flex';
+                loaderText.innerText = 'Autenticando no Google Drive...';
+                showDriveStatus('Conectando ao Google Drive...', 'info');
+
+                // Autenticar
+                await authenticateGoogleDrive();
+
+                if (!accessToken) {
+                    throw new Error('Falha na autenticação');
+                }
+
+                const form = document.getElementById('reportForm');
+                const data = new FormData(form);
+
+                // Obter nome da obra para criar pasta
+                const obraName = data.get('local') || data.get('os') || 'Obra_Sem_Nome';
+                const sanitizedName = obraName.replace(/[^a-zA-Z0-9]/g, '_').substring(0, 50);
+
+                loaderText.innerText = 'Criando pasta da obra...';
+                showDriveStatus('Criando pasta: ' + sanitizedName, 'info');
+
+                // Criar ou obter pasta da obra
+                const folderId = await getOrCreateFolder(sanitizedName);
+
+                // Preparar dados JSON
+                const jsonData = {
+                    tipo_obra: data.get('tipo_obra') || '',
+                    os: data.get('os') || '',
+                    local: data.get('local') || '',
+                    data: data.get('data') || '',
+                    encarregado: data.get('encarregado') || '',
+                    equipe: data.get('equipe') || '',
+                    extensao: data.get('extensao') || '',
+                    diametro: data.get('diametro') || '',
+                    material: data.get('material') || '',
+                    pv: data.get('pv') || '',
+                    lig_novas: data.get('lig_novas') || '',
+                    lig_trocadas: data.get('lig_trocadas') || '',
+                    pavimento: data.get('pavimento') || '',
+                    pecas: data.get('pecas') || '',
+                    interferencias: data.get('interferencias') || '',
+                    fotos: photosList.map((photo, index) => ({
+                        id: photo.id,
+                        nome: `foto_${index + 1}.jpg`,
+                        timestamp: new Date().toISOString()
+                    })),
+                    timestamp: new Date().toISOString()
+                };
+
+                // Salvar JSON
+                loaderText.innerText = 'Salvando dados...';
+                const jsonFileName = `dados_${data.get('data') || new Date().toISOString().split('T')[0]}.json`;
+                const jsonContent = JSON.stringify(jsonData, null, 2);
+                const jsonBlob = new Blob([jsonContent], { type: 'application/json' });
+                
+                // Criar multipart body para JSON
+                const jsonBoundary = '----WebKitFormBoundary' + Date.now();
+                const jsonMetadata = {
+                    name: jsonFileName,
+                    parents: [folderId]
+                };
+                const jsonMultipart = await createMultipartBody(jsonMetadata, jsonBlob, 'application/json', jsonBoundary);
+                
+                const jsonResponse = await fetch(`https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': 'Bearer ' + accessToken,
+                        'Content-Type': `multipart/related; boundary="${jsonBoundary}"`
+                    },
+                    body: jsonMultipart
+                });
+                
+                if (!jsonResponse.ok) {
+                    throw new Error('Erro ao salvar JSON');
+                }
+
+                // Salvar fotos
+                if (photosList.length > 0) {
+                    loaderText.innerText = `Salvando ${photosList.length} foto(s)...`;
+                    showDriveStatus(`Salvando ${photosList.length} foto(s)...`, 'info');
+
+                    for (let i = 0; i < photosList.length; i++) {
+                        const photo = photosList[i];
+                        const photoFileName = `foto_${i + 1}_${new Date().toISOString().replace(/[:.]/g, '-')}.jpg`;
+                        const base64Photo = photo.src;
+                        const photoBlob = base64ToBlob(base64Photo, 'image/jpeg');
+                        
+                        // Criar multipart body para foto
+                        const photoBoundary = '----WebKitFormBoundary' + Date.now() + i;
+                        const photoMetadata = {
+                            name: photoFileName,
+                            parents: [folderId]
+                        };
+                        const photoMultipart = await createMultipartBody(photoMetadata, photoBlob, 'image/jpeg', photoBoundary);
+                        
+                        const photoResponse = await fetch(`https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id`, {
+                            method: 'POST',
+                            headers: {
+                                'Authorization': 'Bearer ' + accessToken,
+                                'Content-Type': `multipart/related; boundary="${photoBoundary}"`
+                            },
+                            body: photoMultipart
+                        });
+                        
+                        if (!photoResponse.ok) {
+                            console.warn(`Erro ao salvar foto ${i + 1}`);
+                        }
+                        
+                        loaderText.innerText = `Salvando foto ${i + 1} de ${photosList.length}...`;
+                    }
+                }
+
+                loader.style.display = 'none';
+                showDriveStatus('✅ Dados salvos com sucesso no Google Drive!', 'success');
+                
+                // Limpar após salvar
+                setTimeout(() => {
+                    clearCache();
+                    form.reset();
+                    photosList = [];
+                    if (previewContainer) previewContainer.innerHTML = '';
+                    updateCounter();
+                    const dataField = document.getElementById('form_data');
+                    if (dataField) dataField.valueAsDate = new Date();
+                }, 2000);
+
+            } catch (error) {
+                console.error('Erro ao salvar no Google Drive:', error);
+                loader.style.display = 'none';
+                showDriveStatus('❌ Erro ao salvar: ' + error.message, 'error');
+                alert('Erro ao salvar no Google Drive:\n\n' + error.message + '\n\nVerifique se o Google Drive está configurado corretamente em config.js');
+            }
+        }
+
+        // Mostrar status do Google Drive
+        function showDriveStatus(message, type = 'info') {
+            const statusDiv = document.getElementById('driveStatus');
+            const statusText = document.getElementById('driveStatusText');
+            
+            if (!statusDiv || !statusText) return;
+
+            statusDiv.classList.remove('hidden');
+            statusDiv.className = 'mt-4 p-3 rounded-lg';
+            
+            if (type === 'success') {
+                statusDiv.classList.add('bg-green-100', 'border', 'border-green-400', 'text-green-800');
+            } else if (type === 'error') {
+                statusDiv.classList.add('bg-red-100', 'border', 'border-red-400', 'text-red-800');
+            } else {
+                statusDiv.classList.add('bg-blue-100', 'border', 'border-blue-400', 'text-blue-800');
+            }
+            
+            statusText.textContent = message;
+        }
+
+        // ============================================
+        // ENVIO PARA WHATSAPP
+        // ============================================
+
+        async function sendToWhatsApp(pdfBlob) {
+            try {
+                if (!window.CONFIG || !window.CONFIG.WHATSAPP) {
+                    throw new Error('WhatsApp não configurado');
+                }
+
+                const whatsappConfig = window.CONFIG.WHATSAPP;
+                let whatsappUrl = '';
+
+                // Criar mensagem
+                const form = document.getElementById('reportForm');
+                const data = new FormData(form);
+                const message = encodeURIComponent(
+                    (whatsappConfig.DEFAULT_MESSAGE || 'Relatório Diário de Obra - DASCO Engenharia') +
+                    '\n\n' +
+                    '📋 Obra: ' + (data.get('tipo_obra') || 'N/A') +
+                    '\n📍 Local: ' + (data.get('local') || 'N/A') +
+                    '\n📅 Data: ' + (data.get('data') || 'N/A') +
+                    '\n📄 OS: ' + (data.get('os') || 'N/A')
+                );
+
+                // Verificar se tem link do grupo
+                if (whatsappConfig.GROUP_LINK) {
+                    // Usar link direto do grupo
+                    whatsappUrl = whatsappConfig.GROUP_LINK;
+                    // Abrir WhatsApp Web com o link
+                    window.open(whatsappUrl, '_blank');
+                    
+                    // Aguardar um pouco e mostrar instruções
+                    setTimeout(() => {
+                        alert('WhatsApp aberto!\n\n1. Clique em "Anexar" (📎)\n2. Selecione "Documento"\n3. Escolha o PDF que foi baixado\n4. Envie para o grupo');
+                    }, 1000);
+                } else if (whatsappConfig.GROUP_NUMBER) {
+                    // Usar número do grupo
+                    whatsappUrl = `https://wa.me/${whatsappConfig.GROUP_NUMBER}?text=${message}`;
+                    window.open(whatsappUrl, '_blank');
+                } else {
+                    // Fallback: abrir WhatsApp Web normalmente
+                    whatsappUrl = `https://web.whatsapp.com/send?text=${message}`;
+                    window.open(whatsappUrl, '_blank');
+                    
+                    setTimeout(() => {
+                        alert('WhatsApp Web aberto!\n\n1. Selecione o grupo de acompanhamento de obras\n2. Clique em "Anexar" (📎)\n3. Selecione "Documento"\n4. Escolha o PDF que foi baixado\n5. Envie para o grupo');
+                    }, 1000);
+                }
+
+            } catch (error) {
+                console.error('Erro ao enviar para WhatsApp:', error);
+                alert('Erro ao abrir WhatsApp. Você pode enviar o PDF manualmente para o grupo.');
+            }
+        }
+
+        // Modificar função generatePDF para incluir envio ao WhatsApp
+        const originalGeneratePDF = window.generatePDF;
+        
+        // Inicializar Google APIs quando carregar (se necessário)
+        window.addEventListener('load', () => {
+            // Verificar se já carregaram
+            setTimeout(() => {
+                if (typeof gapi !== 'undefined' && gapi.load && !gapiLoaded) {
+                    gapiLoaded = true;
+                    maybeEnableButtons();
+                }
+                if (typeof google !== 'undefined' && google.accounts && google.accounts.oauth2 && !gisLoaded) {
+                    gisLoaded = true;
+                    maybeEnableButtons();
+                }
+            }, 1000);
+        });
+        
+        // ============================================
+        // INICIALIZAÇÃO DO SISTEMA OFFLINE E GPS
+        // ============================================
+        
+        // Atualizar indicadores de status
+        function updateStatusIndicators() {
+            const connectionStatus = document.getElementById('connectionStatus');
+            const gpsStatus = document.getElementById('gpsStatus');
+            
+            if (connectionStatus) {
+                const isOnline = navigator.onLine;
+                if (isOnline) {
+                    connectionStatus.innerHTML = '<span class="w-2 h-2 rounded-full animate-pulse" style="background: #22c55e;"></span><span>Online</span>';
+                    connectionStatus.style.background = 'rgba(34, 197, 94, 0.2)';
+                    connectionStatus.style.borderColor = 'rgba(34, 197, 94, 0.4)';
+                } else {
+                    connectionStatus.innerHTML = '<span class="w-2 h-2 rounded-full animate-pulse" style="background: #ef4444;"></span><span>Offline</span>';
+                    connectionStatus.style.background = 'rgba(239, 68, 68, 0.2)';
+                    connectionStatus.style.borderColor = 'rgba(239, 68, 68, 0.4)';
+                }
+            }
+            
+            if (gpsStatus) {
+                if (navigator.geolocation) {
+                    gpsStatus.innerHTML = '<span class="w-2 h-2 rounded-full animate-pulse" style="background: #3b82f6;"></span><span>GPS Ativo</span>';
+                    gpsStatus.style.background = 'rgba(59, 130, 246, 0.2)';
+                    gpsStatus.style.borderColor = 'rgba(59, 130, 246, 0.4)';
+                } else {
+                    gpsStatus.innerHTML = '<span class="w-2 h-2 rounded-full" style="background: #6b7280;"></span><span>GPS Indisponível</span>';
+                    gpsStatus.style.background = 'rgba(107, 114, 128, 0.2)';
+                    gpsStatus.style.borderColor = 'rgba(107, 114, 128, 0.4)';
+                }
+            }
+        }
+        
+        // Inicializar sistema quando carregar
+        window.addEventListener('load', async () => {
+            // Atualizar indicadores
+            updateStatusIndicators();
+            setInterval(updateStatusIndicators, 5000);
+            
+            // Inicializar sistema offline e GPS
+            if (window.offlineSync && window.offlineSync.init) {
+                await window.offlineSync.init();
+            }
+            
+            // Detectar mudanças de conexão
+            window.addEventListener('online', () => {
+                updateStatusIndicators();
+                if (window.offlineSync && window.offlineSync.sync) {
+                    window.offlineSync.sync();
+                }
+            });
+            
+            window.addEventListener('offline', () => {
+                updateStatusIndicators();
+            });
+        });
+    </script>
+</body>
+</html>

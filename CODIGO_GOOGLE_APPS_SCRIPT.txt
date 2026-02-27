@@ -1,0 +1,840 @@
+// ============================================
+// CÓDIGO PARA GOOGLE APPS SCRIPT
+// ============================================
+// Cole este código no Google Apps Script
+// Acesse: https://script.google.com
+// Crie um novo projeto e cole este código
+// Depois publique como Web App
+
+// IMPORTANTE: Adicione a biblioteca de PDF
+// Menu: Recursos > Bibliotecas
+// Adicione: 1yNBnRpbbiQXMZLNzMUhn79aj8EoPm33ZCGdMqkDeG-qOcBljT3Wvz_QV
+// Versão: 2
+
+// ID da pasta raiz no Google Drive
+var ROOT_FOLDER_ID = '1aPBAEhTjK5TEcs-Ee41205cWRLSet8NE';
+
+// Verificar se ROOT_FOLDER_ID foi definido
+if (typeof ROOT_FOLDER_ID === 'undefined') {
+  ROOT_FOLDER_ID = '1aPBAEhTjK5TEcs-Ee41205cWRLSet8NE';
+}
+
+// Nome do arquivo JSON principal (base de dados)
+var DATABASE_FILE_NAME = 'base_dados_obras.json';
+
+// Verificar se DATABASE_FILE_NAME foi definido
+if (typeof DATABASE_FILE_NAME === 'undefined') {
+  DATABASE_FILE_NAME = 'base_dados_obras.json';
+}
+
+/**
+ * Função principal que recebe os dados do formulário (POST)
+ */
+function doPost(e) {
+  try {
+    Logger.log('doPost chamado');
+    
+    // Obter dados da requisição
+    let data;
+    if (e && e.postData && e.postData.contents) {
+      data = JSON.parse(e.postData.contents);
+    } else if (e && e.postData && typeof e.postData.getDataAsString === 'function') {
+      data = JSON.parse(e.postData.getDataAsString());
+    } else if (e && e.parameter && e.parameter.data) {
+      data = JSON.parse(e.parameter.data);
+    } else {
+      throw new Error('Dados não encontrados na requisição');
+    }
+    
+    Logger.log('Dados recebidos com sucesso');
+    
+    // Verificar se é uma requisição de localização GPS
+    if (data.type === 'location') {
+      return handleLocationUpdate(data);
+    }
+    
+    // Obter pasta raiz
+    const defaultRootFolder = typeof ROOT_FOLDER_ID !== 'undefined' ? ROOT_FOLDER_ID : '1aPBAEhTjK5TEcs-Ee41205cWRLSet8NE';
+    const rootFolderId = data.rootFolderId || defaultRootFolder || 'root';
+    const rootFolder = rootFolderId !== 'root' ? DriveApp.getFolderById(rootFolderId) : DriveApp.getRootFolder();
+    
+    // Obter ou criar pasta da obra
+    const obraName = data.local || data.os || 'Obra_Sem_Nome';
+    const sanitizedName = obraName.replace(/[^a-zA-Z0-9]/g, '_').substring(0, 50);
+    const obraFolderId = getOrCreateFolder(sanitizedName, rootFolderId);
+    const obraFolder = DriveApp.getFolderById(obraFolderId);
+    
+    // Preparar dados completos para o JSON
+    const registroCompleto = {
+      id: Utilities.getUuid(),
+      tipo_obra: data.tipo_obra || '',
+      os: data.os || '',
+      local: data.local || '',
+      data: data.data || '',
+      encarregado: data.encarregado || '',
+      equipe: data.equipe || '',
+      extensao: data.extensao || '',
+      diametro: data.diametro || '',
+      material: data.material || '',
+      pv: data.pv || '',
+      lig_novas: data.lig_novas || '',
+      lig_trocadas: data.lig_trocadas || '',
+      pavimento: data.pavimento || '',
+      pecas: data.pecas || '',
+      interferencias: data.interferencias || '',
+      fotos: data.fotos ? data.fotos.map((f, i) => ({
+        nome: f.nome || `foto_${i + 1}.jpg`,
+        timestamp: f.timestamp || new Date().toISOString()
+      })) : [],
+      timestamp: data.timestamp || new Date().toISOString(),
+      pastaId: obraFolderId,
+      pastaNome: sanitizedName
+    };
+    
+    // ============================================
+    // 1. ATUALIZAR ARQUIVO JSON PRINCIPAL (na raiz)
+    // ============================================
+    let jsonCriado = false;
+    try {
+      Logger.log('Iniciando atualização da base de dados...');
+      atualizarBaseDados(rootFolder, registroCompleto);
+      jsonCriado = true;
+      Logger.log('✅ Base de dados atualizada com sucesso!');
+    } catch (jsonError) {
+      Logger.log('❌ Erro ao atualizar base de dados: ' + jsonError.toString());
+      Logger.log('Stack: ' + jsonError.stack);
+      // Continuar mesmo se falhar
+    }
+    
+    // ============================================
+    // 2. SALVAR FOTOS NA PASTA DA OBRA
+    // ============================================
+    const fotosSalvas = [];
+    if (data.fotos && data.fotos.length > 0) {
+      Logger.log('Salvando ' + data.fotos.length + ' foto(s)...');
+      for (let i = 0; i < data.fotos.length; i++) {
+        const photo = data.fotos[i];
+        try {
+          const photoData = photo.data;
+          const base64Data = photoData.includes(',') ? photoData.split(',')[1] : photoData;
+          const photoBlob = Utilities.newBlob(
+            Utilities.base64Decode(base64Data),
+            'image/jpeg',
+            photo.nome || `foto_${i + 1}.jpg`
+          );
+          const fotoFile = obraFolder.createFile(photoBlob);
+          fotosSalvas.push({
+            id: fotoFile.getId(),
+            nome: fotoFile.getName(),
+            url: fotoFile.getUrl()
+          });
+          Logger.log('✅ Foto ' + (i + 1) + ' salva: ' + fotoFile.getName());
+        } catch (photoError) {
+          Logger.log('❌ Erro ao salvar foto ' + (i + 1) + ': ' + photoError.toString());
+        }
+      }
+    }
+    
+    // ============================================
+    // 3. GERAR PDF COM INFORMAÇÕES E FOTOS
+    // ============================================
+    let pdfCriado = false;
+    let pdfFileName = '';
+    try {
+      Logger.log('=== INICIANDO GERAÇÃO DO PDF ===');
+      Logger.log('Total de fotos: ' + fotosSalvas.length);
+      
+      // SEMPRE usar gerarPDFSimples (Google Docs) - mais confiável
+      Logger.log('Usando método Google Docs para gerar PDF...');
+      const pdfBlob = gerarPDF(registroCompleto, fotosSalvas);
+      
+      if (!pdfBlob || pdfBlob.getBytes().length === 0) {
+        throw new Error('PDF gerado está vazio');
+      }
+      
+      pdfFileName = `RDO_${data.os ? data.os.replace(/\//g, '-') : 'SABESP'}_${data.data || new Date().toISOString().split('T')[0]}.pdf`;
+      
+      // Criar arquivo PDF
+      const pdfFile = obraFolder.createFile(pdfBlob);
+      pdfFile.setName(pdfFileName);
+      pdfCriado = true;
+      Logger.log('✅ PDF gerado com sucesso: ' + pdfFileName);
+      Logger.log('Tamanho do PDF: ' + pdfBlob.getBytes().length + ' bytes');
+    } catch (pdfError) {
+      Logger.log('❌ Erro ao gerar PDF: ' + pdfError.toString());
+      Logger.log('Stack: ' + pdfError.stack);
+      // Tentar criar PDF básico sem fotos
+      try {
+        Logger.log('Tentando criar PDF básico...');
+        const doc = DocumentApp.create('RDO_' + Utilities.getUuid());
+        const body = doc.getBody();
+        body.appendParagraph('DASCO ENGENHARIA');
+        body.appendParagraph('Relatório Diário de Obras');
+        body.appendParagraph('OS: ' + (data.os || '---'));
+        body.appendParagraph('Local: ' + (data.local || '---'));
+        body.appendParagraph('Data: ' + (data.data || '---'));
+        const pdfBlob = doc.getAs('application/pdf');
+        pdfFileName = `RDO_${data.os ? data.os.replace(/\//g, '-') : 'SABESP'}_${data.data || new Date().toISOString().split('T')[0]}.pdf`;
+        const pdfFile = obraFolder.createFile(pdfBlob);
+        pdfFile.setName(pdfFileName);
+        pdfCriado = true;
+        DriveApp.getFileById(doc.getId()).setTrashed(true);
+        Logger.log('✅ PDF básico criado: ' + pdfFileName);
+      } catch (e2) {
+        Logger.log('❌ Erro ao criar PDF básico: ' + e2.toString());
+      }
+    }
+    
+    // Retornar sucesso com status detalhado
+    return ContentService
+      .createTextOutput(JSON.stringify({
+        success: true,
+        message: 'Processamento concluído',
+        folderId: obraFolderId,
+        jsonCriado: jsonCriado,
+        pdfCriado: pdfCriado,
+        pdfFileName: pdfFileName || 'Não gerado',
+        fotosSalvas: fotosSalvas.length,
+        registroId: registroCompleto.id
+      }))
+      .setMimeType(ContentService.MimeType.JSON);
+      
+  } catch (error) {
+    Logger.log('Erro completo: ' + error.toString());
+    Logger.log('Stack: ' + error.stack);
+    return ContentService
+      .createTextOutput(JSON.stringify({
+        success: false,
+        error: error.toString(),
+        message: 'Erro ao processar requisição'
+      }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+/**
+ * Função para ler dados (GET)
+ * Uso: ?action=readAll ou ?action=readByObra&obra=NomeDaObra
+ */
+function doGet(e) {
+  try {
+    const action = e.parameter.action || 'readAll';
+    const rootFolderId = typeof ROOT_FOLDER_ID !== 'undefined' ? ROOT_FOLDER_ID : '1aPBAEhTjK5TEcs-Ee41205cWRLSet8NE';
+    const rootFolder = rootFolderId !== 'root' ? DriveApp.getFolderById(rootFolderId) : DriveApp.getRootFolder();
+    
+    // Ação para obter localizações GPS
+    if (action === 'getLocations') {
+      const date = e.parameter.date || new Date().toISOString().split('T')[0];
+      const result = getLocations(date);
+      return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+    }
+    
+    if (action === 'readAll') {
+      // Ler todos os dados do JSON principal
+      const databaseFile = getOrCreateDatabaseFile(rootFolder);
+      const fileContent = databaseFile.getBlob().getDataAsString();
+      const database = JSON.parse(fileContent);
+      
+      return ContentService
+        .createTextOutput(JSON.stringify({
+          success: true,
+          total: database.registros ? database.registros.length : 0,
+          registros: database.registros || []
+        }))
+        .setMimeType(ContentService.MimeType.JSON);
+        
+    } else if (action === 'readByObra') {
+      // Ler dados de uma obra específica
+      const obraNome = e.parameter.obra || '';
+      const databaseFile = getOrCreateDatabaseFile(rootFolder);
+      const fileContent = databaseFile.getBlob().getDataAsString();
+      const database = JSON.parse(fileContent);
+      
+      const registrosFiltrados = database.registros ? 
+        database.registros.filter(r => r.local === obraNome || r.pastaNome === obraNome) : [];
+      
+      return ContentService
+        .createTextOutput(JSON.stringify({
+          success: true,
+          obra: obraNome,
+          total: registrosFiltrados.length,
+          registros: registrosFiltrados
+        }))
+        .setMimeType(ContentService.MimeType.JSON);
+        
+    } else if (action === 'readByDate') {
+      // Ler dados por data
+      const dataBusca = e.parameter.data || '';
+      const databaseFile = getOrCreateDatabaseFile(rootFolder);
+      const fileContent = databaseFile.getBlob().getDataAsString();
+      const database = JSON.parse(fileContent);
+      
+      const registrosFiltrados = database.registros ? 
+        database.registros.filter(r => r.data === dataBusca) : [];
+      
+      return ContentService
+        .createTextOutput(JSON.stringify({
+          success: true,
+          data: dataBusca,
+          total: registrosFiltrados.length,
+          registros: registrosFiltrados
+        }))
+        .setMimeType(ContentService.MimeType.JSON);
+    } else {
+      return ContentService
+        .createTextOutput(JSON.stringify({
+          success: false,
+          error: 'Ação não reconhecida. Use: readAll, readByObra ou readByDate'
+        }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+  } catch (error) {
+    Logger.log('Erro no doGet: ' + error.toString());
+    return ContentService
+      .createTextOutput(JSON.stringify({
+        success: false,
+        error: error.toString()
+      }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+/**
+ * Atualizar arquivo JSON principal (base de dados)
+ * IMPORTANTE: Sempre adiciona ao MESMO arquivo (base_dados_obras.json)
+ * Não cria novos arquivos - apenas adiciona registros ao arquivo existente
+ */
+function atualizarBaseDados(rootFolder, novoRegistro) {
+  try {
+    // Obter o arquivo existente (ou criar se não existir)
+    const databaseFile = getOrCreateDatabaseFile(rootFolder);
+    const fileContent = databaseFile.getBlob().getDataAsString();
+    let database;
+    
+    try {
+      database = JSON.parse(fileContent);
+      Logger.log('Arquivo JSON carregado. Registros existentes: ' + (database.registros ? database.registros.length : 0));
+    } catch (e) {
+      // Se não conseguir parsear, criar novo objeto
+      Logger.log('Erro ao parsear JSON, criando novo objeto: ' + e.toString());
+      database = {
+        criadoEm: new Date().toISOString(),
+        atualizadoEm: new Date().toISOString(),
+        totalRegistros: 0,
+        registros: []
+      };
+    }
+    
+    // Garantir que o array de registros existe
+    if (!database.registros) {
+      database.registros = [];
+    }
+    
+    // Adicionar novo registro ao array existente
+    database.registros.push(novoRegistro);
+    database.totalRegistros = database.registros.length;
+    database.atualizadoEm = new Date().toISOString();
+    
+    // Atualizar o MESMO arquivo (não criar novo)
+    const fileName = typeof DATABASE_FILE_NAME !== 'undefined' ? DATABASE_FILE_NAME : 'base_dados_obras.json';
+    const newContent = JSON.stringify(database, null, 2);
+    databaseFile.setContent(newContent);
+    
+    Logger.log('✅ Base de dados atualizada no arquivo: ' + fileName);
+    Logger.log('✅ Total de registros agora: ' + database.totalRegistros);
+    Logger.log('✅ Novo registro adicionado: ' + novoRegistro.id);
+  } catch (error) {
+    Logger.log('❌ Erro ao atualizar base de dados: ' + error.toString());
+    Logger.log('Stack: ' + error.stack);
+    throw error;
+  }
+}
+
+/**
+ * Obter ou criar arquivo de base de dados
+ * IMPORTANTE: Sempre usa o MESMO arquivo (base_dados_obras.json)
+ * Não cria múltiplos arquivos - apenas adiciona registros ao mesmo arquivo
+ */
+function getOrCreateDatabaseFile(rootFolder) {
+  try {
+    // Garantir que DATABASE_FILE_NAME está definido
+    const fileName = typeof DATABASE_FILE_NAME !== 'undefined' ? DATABASE_FILE_NAME : 'base_dados_obras.json';
+    
+    // Buscar arquivo existente (sempre o mesmo nome)
+    const files = rootFolder.getFilesByName(fileName);
+    if (files.hasNext()) {
+      Logger.log('Arquivo JSON encontrado: ' + fileName + ' - Usando arquivo existente');
+      return files.next(); // Retorna o arquivo existente
+    }
+    
+    // Criar novo arquivo APENAS se não existir
+    Logger.log('Arquivo JSON não encontrado - Criando novo: ' + fileName);
+    const initialData = {
+      criadoEm: new Date().toISOString(),
+      atualizadoEm: new Date().toISOString(),
+      totalRegistros: 0,
+      registros: []
+    };
+    
+    const blob = Utilities.newBlob(
+      JSON.stringify(initialData, null, 2),
+      'application/json',
+      fileName
+    );
+    
+    const newFile = rootFolder.createFile(blob);
+    Logger.log('✅ Arquivo JSON criado: ' + fileName);
+    return newFile;
+  } catch (error) {
+    Logger.log('Erro ao obter/criar arquivo de base de dados: ' + error.toString());
+    throw error;
+  }
+}
+
+/**
+ * Gerar PDF com informações e fotos
+ * SEMPRE usa Google Docs (mais confiável e completo)
+ */
+function gerarPDF(registro, fotosSalvas) {
+  // SEMPRE usar gerarPDFSimples (Google Docs) - mais confiável e completo
+  Logger.log('Usando Google Docs para gerar PDF (método mais confiável)');
+  return gerarPDFSimples(registro, fotosSalvas);
+}
+
+/**
+ * Gerar PDF usando Google Docs (inclui fotos) - VERSÃO CORRIGIDA E MELHORADA
+ */
+function gerarPDFSimples(registro, fotosSalvas) {
+  try {
+    Logger.log('=== INICIANDO GERAÇÃO DE PDF ===');
+    Logger.log('Registro ID: ' + registro.id);
+    Logger.log('Fotos salvas: ' + (fotosSalvas ? fotosSalvas.length : 0));
+    
+    // Criar documento temporário
+    const docId = 'RDO_Temp_' + Utilities.getUuid();
+    Logger.log('Criando documento: ' + docId);
+    const doc = DocumentApp.create(docId);
+    const body = doc.getBody();
+    
+    // Limpar conteúdo padrão
+    body.clear();
+    
+    // Formatação do documento - Margens padrão DASCO
+    body.setMarginTop(72); // 1 polegada = 72 pontos
+    body.setMarginBottom(72);
+    body.setMarginLeft(72);
+    body.setMarginRight(72);
+    
+    // ============================================
+    // CABEÇALHO DASCO
+    // ============================================
+    const header = body.appendParagraph('DASCO ENGENHARIA');
+    header.setHeading(DocumentApp.ParagraphHeading.HEADING1);
+    header.setForegroundColor('#1e3a8a');
+    header.setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+    header.setFontSize(24);
+    header.setBold(true);
+    header.setSpacingAfter(12);
+    
+    const subtitle = body.appendParagraph('RELATÓRIO DIÁRIO DE OBRAS');
+    subtitle.setHeading(DocumentApp.ParagraphHeading.HEADING2);
+    subtitle.setForegroundColor('#1e3a8a');
+    subtitle.setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+    subtitle.setFontSize(18);
+    subtitle.setBold(true);
+    subtitle.setSpacingAfter(24);
+    
+    body.appendHorizontalRule();
+    body.appendParagraph(''); // Espaço
+    
+    // ============================================
+    // INFORMAÇÕES DA OBRA
+    // ============================================
+    const infoTitle = body.appendParagraph('INFORMAÇÕES DA OBRA');
+    infoTitle.setHeading(DocumentApp.ParagraphHeading.HEADING3);
+    infoTitle.setForegroundColor('#1e3a8a');
+    infoTitle.setBold(true);
+    infoTitle.setSpacingAfter(12);
+    
+    // Criar tabela para informações principais
+    const infoTable = body.appendTable();
+    const infoRows = [
+      ['TIPO DE OBRA:', registro.tipo_obra || '---'],
+      ['ORDEM DE SERVIÇO:', registro.os || '---'],
+      ['LOCAL:', registro.local || '---'],
+      ['DATA:', registro.data || '---'],
+      ['ENCARREGADO:', registro.encarregado || '---'],
+      ['EQUIPE:', registro.equipe || '---']
+    ];
+    
+    for (let i = 0; i < infoRows.length; i++) {
+      const row = infoTable.appendTableRow();
+      const cell1 = row.appendTableCell(infoRows[i][0]);
+      const cell2 = row.appendTableCell(infoRows[i][1]);
+      cell1.setBackgroundColor('#e0e7ff');
+      cell1.setBold(true);
+      cell1.setWidth(150);
+      cell2.setWidth(350);
+    }
+    
+    body.appendParagraph(''); // Espaço
+    
+    // ============================================
+    // DADOS TÉCNICOS
+    // ============================================
+    const techTitle = body.appendParagraph('DADOS TÉCNICOS');
+    techTitle.setHeading(DocumentApp.ParagraphHeading.HEADING3);
+    techTitle.setForegroundColor('#1e3a8a');
+    techTitle.setBold(true);
+    techTitle.setSpacingAfter(12);
+    
+    const techTable = body.appendTable();
+    const techRows = [
+      ['EXTENSÃO:', (registro.extensao || '---') + ' m'],
+      ['DIÂMETRO:', (registro.diametro || '---') + ' mm'],
+      ['MATERIAL:', registro.material || '---'],
+      ['PV CONSTRUÍDOS:', registro.pv || '---'],
+      ['LIGAÇÕES NOVAS:', registro.lig_novas || '---'],
+      ['LIGAÇÕES TROCADAS:', registro.lig_trocadas || '---'],
+      ['PAVIMENTO:', registro.pavimento || '---']
+    ];
+    
+    for (let i = 0; i < techRows.length; i++) {
+      const row = techTable.appendTableRow();
+      const cell1 = row.appendTableCell(techRows[i][0]);
+      const cell2 = row.appendTableCell(techRows[i][1]);
+      cell1.setBackgroundColor('#e0e7ff');
+      cell1.setBold(true);
+      cell1.setWidth(150);
+      cell2.setWidth(350);
+    }
+    
+    body.appendParagraph(''); // Espaço
+    
+    // ============================================
+    // PEÇAS UTILIZADAS
+    // ============================================
+    if (registro.pecas && registro.pecas.trim() !== '') {
+      const pecasTitle = body.appendParagraph('MATERIAIS/PEÇAS UTILIZADAS NESTA DATA:');
+      pecasTitle.setHeading(DocumentApp.ParagraphHeading.HEADING3);
+      pecasTitle.setForegroundColor('#1e3a8a');
+      pecasTitle.setBold(true);
+      pecasTitle.setSpacingAfter(12);
+      
+      const pecasPara = body.appendParagraph(registro.pecas);
+      pecasPara.setSpacingAfter(12);
+      pecasPara.setSpacingBefore(6);
+      
+      body.appendParagraph(''); // Espaço
+    }
+    
+    // ============================================
+    // INTERFERÊNCIAS
+    // ============================================
+    if (registro.interferencias && registro.interferencias.trim() !== '') {
+      const interfTitle = body.appendParagraph('INTERFERÊNCIAS LOCALIZADAS:');
+      interfTitle.setHeading(DocumentApp.ParagraphHeading.HEADING3);
+      interfTitle.setForegroundColor('#1e3a8a');
+      interfTitle.setBold(true);
+      interfTitle.setSpacingAfter(12);
+      
+      const interfPara = body.appendParagraph(registro.interferencias);
+      interfPara.setSpacingAfter(12);
+      interfPara.setSpacingBefore(6);
+      
+      body.appendParagraph(''); // Espaço
+    }
+    
+    // ============================================
+    // FOTOS DA OBRA
+    // ============================================
+    if (fotosSalvas && fotosSalvas.length > 0) {
+      Logger.log('Adicionando ' + fotosSalvas.length + ' foto(s) ao PDF...');
+      
+      // Quebra de página antes das fotos
+      body.appendPageBreak();
+      
+      const fotosTitle = body.appendParagraph('ANEXO FOTOGRÁFICO');
+      fotosTitle.setHeading(DocumentApp.ParagraphHeading.HEADING2);
+      fotosTitle.setForegroundColor('#1e3a8a');
+      fotosTitle.setBold(true);
+      fotosTitle.setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+      fotosTitle.setFontSize(20);
+      fotosTitle.setSpacingAfter(24);
+      
+      for (let i = 0; i < fotosSalvas.length; i++) {
+        try {
+          Logger.log('Processando foto ' + (i + 1) + ' de ' + fotosSalvas.length + ': ' + fotosSalvas[i].nome);
+          
+          // Verificar se o arquivo existe
+          let fotoFile;
+          try {
+            fotoFile = DriveApp.getFileById(fotosSalvas[i].id);
+            Logger.log('Arquivo encontrado: ' + fotoFile.getName());
+          } catch (fileError) {
+            Logger.log('❌ Erro ao buscar arquivo: ' + fileError.toString());
+            body.appendParagraph('Foto ' + (i + 1) + ': ' + fotosSalvas[i].nome + ' (arquivo não encontrado)');
+            continue;
+          }
+          
+          const fotoBlob = fotoFile.getBlob();
+          Logger.log('Blob obtido, tamanho: ' + fotoBlob.getBytes().length + ' bytes');
+          
+          // Inserir imagem no documento
+          const image = body.appendImage(fotoBlob);
+          Logger.log('Imagem inserida no documento');
+          
+          // Redimensionar para caber na página
+          const maxWidth = 500; // Largura máxima em pixels
+          const width = image.getWidth();
+          const height = image.getHeight();
+          
+          Logger.log('Dimensões originais: ' + width + ' x ' + height);
+          
+          if (width > maxWidth) {
+            const ratio = maxWidth / width;
+            const newHeight = height * ratio;
+            image.setWidth(maxWidth);
+            image.setHeight(newHeight);
+            Logger.log('Imagem redimensionada para: ' + maxWidth + ' x ' + newHeight);
+          } else {
+            // Manter tamanho original se menor que maxWidth
+            image.setWidth(width);
+            Logger.log('Imagem mantida no tamanho original');
+          }
+          
+          // Centralizar imagem
+          const imagePara = image.getParent();
+          if (imagePara) {
+            imagePara.setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+          }
+          
+          // Adicionar legenda
+          const caption = body.appendParagraph('Foto ' + (i + 1) + ': ' + fotosSalvas[i].nome);
+          caption.setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+          caption.setForegroundColor('#666666');
+          caption.setFontSize(10);
+          caption.setItalic(true);
+          caption.setSpacingAfter(24);
+          
+          body.appendParagraph(''); // Espaço entre fotos
+          Logger.log('✅ Foto ' + (i + 1) + ' adicionada ao PDF com sucesso');
+          
+        } catch (e) {
+          Logger.log('❌ Erro ao adicionar foto ' + (i + 1) + ' ao PDF: ' + e.toString());
+          Logger.log('Stack: ' + e.stack);
+          body.appendParagraph('Foto ' + (i + 1) + ': ' + fotosSalvas[i].nome + ' (erro ao carregar: ' + e.toString() + ')');
+        }
+      }
+    } else {
+      Logger.log('Nenhuma foto para adicionar ao PDF');
+      body.appendParagraph('Nenhuma foto anexada a este relatório.');
+    }
+    
+    // ============================================
+    // RODAPÉ
+    // ============================================
+    body.appendPageBreak();
+    const rodape = body.appendParagraph('Relatório gerado em: ' + new Date().toLocaleString('pt-BR'));
+    rodape.setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+    rodape.setForegroundColor('#999999');
+    rodape.setFontSize(9);
+    rodape.setItalic(true);
+    
+    // ============================================
+    // EXPORTAR COMO PDF
+    // ============================================
+    Logger.log('Exportando documento como PDF...');
+    
+    // Aguardar um pouco para garantir que o documento está pronto
+    Utilities.sleep(1000);
+    
+    const pdfBlob = doc.getAs('application/pdf');
+    Logger.log('PDF gerado, tamanho: ' + pdfBlob.getBytes().length + ' bytes');
+    
+    // Deletar documento temporário
+    try {
+      DriveApp.getFileById(doc.getId()).setTrashed(true);
+      Logger.log('Documento temporário deletado');
+    } catch (delError) {
+      Logger.log('Aviso: Não foi possível deletar documento temporário: ' + delError.toString());
+    }
+    
+    Logger.log('=== PDF GERADO COM SUCESSO ===');
+    return pdfBlob;
+    
+  } catch (error) {
+    Logger.log('❌ ERRO CRÍTICO ao gerar PDF: ' + error.toString());
+    Logger.log('Stack: ' + error.stack);
+    
+    // Fallback: PDF básico apenas com texto
+    try {
+      Logger.log('Tentando criar PDF básico de fallback...');
+      const doc = DocumentApp.create('RDO_' + (registro.os || 'OS') + '_' + (registro.data || 'DATA'));
+      const body = doc.getBody();
+      body.clear();
+      
+      body.appendParagraph('DASCO ENGENHARIA');
+      body.appendParagraph('Relatório Diário de Obras');
+      body.appendParagraph('');
+      body.appendParagraph('OS: ' + (registro.os || '---'));
+      body.appendParagraph('Local: ' + (registro.local || '---'));
+      body.appendParagraph('Data: ' + (registro.data || '---'));
+      body.appendParagraph('');
+      body.appendParagraph('NOTA: Erro ao gerar PDF completo. Informações básicas acima.');
+      
+      const pdfBlob = doc.getAs('application/pdf');
+      DriveApp.getFileById(doc.getId()).setTrashed(true);
+      Logger.log('PDF básico criado como fallback');
+      return pdfBlob;
+    } catch (e2) {
+      Logger.log('❌ Erro crítico ao gerar PDF básico: ' + e2.toString());
+      throw e2;
+    }
+  }
+}
+
+/**
+ * Função auxiliar para obter ou criar pasta
+ */
+function getOrCreateFolder(folderName, parentFolderId) {
+  try {
+    const parentFolder = parentFolderId && parentFolderId !== 'root' 
+      ? DriveApp.getFolderById(parentFolderId)
+      : DriveApp.getRootFolder();
+    
+    const folders = parentFolder.getFoldersByName(folderName);
+    if (folders.hasNext()) {
+      return folders.next().getId();
+    }
+    
+    const newFolder = parentFolder.createFolder(folderName);
+    return newFolder.getId();
+  } catch (error) {
+    Logger.log('Erro ao criar/obter pasta: ' + error.toString());
+    return parentFolderId && parentFolderId !== 'root' ? parentFolderId : 'root';
+  }
+}
+
+/**
+ * Função para processar atualizações de localização GPS
+ */
+function handleLocationUpdate(locationData) {
+  try {
+    Logger.log('Processando atualização de localização GPS');
+    
+    const defaultRootFolder = typeof ROOT_FOLDER_ID !== 'undefined' ? ROOT_FOLDER_ID : '1aPBAEhTjK5TEcs-Ee41205cWRLSet8NE';
+    const rootFolderId = defaultRootFolder || 'root';
+    const rootFolder = rootFolderId !== 'root' ? DriveApp.getFolderById(rootFolderId) : DriveApp.getRootFolder();
+    
+    // Nome do arquivo de localizações (um por dia)
+    const today = new Date().toISOString().split('T')[0];
+    const locationFileName = `localizacoes_${today}.json`;
+    
+    // Obter ou criar arquivo de localizações do dia
+    let locationFile;
+    const files = rootFolder.getFilesByName(locationFileName);
+    
+    if (files.hasNext()) {
+      locationFile = files.next();
+      const existingContent = locationFile.getBlob().getDataAsString();
+      let locations = [];
+      try {
+        locations = JSON.parse(existingContent);
+      } catch (e) {
+        Logger.log('Erro ao parsear JSON existente, criando novo');
+        locations = [];
+      }
+      
+      // Adicionar nova localização
+      locations.push({
+        id: Utilities.getUuid(),
+        latitude: locationData.latitude,
+        longitude: locationData.longitude,
+        accuracy: locationData.accuracy || null,
+        altitude: locationData.altitude || null,
+        heading: locationData.heading || null,
+        speed: locationData.speed || null,
+        timestamp: locationData.timestamp || new Date().toISOString(),
+        receivedAt: new Date().toISOString()
+      });
+      
+      // Atualizar arquivo
+      const updatedContent = JSON.stringify(locations, null, 2);
+      locationFile.setContent(updatedContent);
+      Logger.log('Localização adicionada ao arquivo existente');
+    } else {
+      // Criar novo arquivo
+      const newLocation = [{
+        id: Utilities.getUuid(),
+        latitude: locationData.latitude,
+        longitude: locationData.longitude,
+        accuracy: locationData.accuracy || null,
+        altitude: locationData.altitude || null,
+        heading: locationData.heading || null,
+        speed: locationData.speed || null,
+        timestamp: locationData.timestamp || new Date().toISOString(),
+        receivedAt: new Date().toISOString()
+      }];
+      
+      const blob = Utilities.newBlob(JSON.stringify(newLocation, null, 2), 'application/json', locationFileName);
+      rootFolder.createFile(blob);
+      Logger.log('Novo arquivo de localização criado');
+    }
+    
+    return ContentService.createTextOutput(JSON.stringify({
+      success: true,
+      message: 'Localização salva com sucesso'
+    })).setMimeType(ContentService.MimeType.JSON);
+    
+  } catch (error) {
+    Logger.log('Erro ao processar localização: ' + error.toString());
+    return ContentService.createTextOutput(JSON.stringify({
+      success: false,
+      error: error.toString()
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+/**
+ * Função para obter localizações GPS (GET)
+ * Uso: ?action=getLocations&date=YYYY-MM-DD
+ */
+function getLocations(date) {
+  try {
+    const defaultRootFolder = typeof ROOT_FOLDER_ID !== 'undefined' ? ROOT_FOLDER_ID : '1aPBAEhTjK5TEcs-Ee41205cWRLSet8NE';
+    const rootFolderId = defaultRootFolder || 'root';
+    const rootFolder = rootFolderId !== 'root' ? DriveApp.getFolderById(rootFolderId) : DriveApp.getRootFolder();
+    
+    const targetDate = date || new Date().toISOString().split('T')[0];
+    const locationFileName = `localizacoes_${targetDate}.json`;
+    
+    const files = rootFolder.getFilesByName(locationFileName);
+    
+    if (files.hasNext()) {
+      const locationFile = files.next();
+      const content = locationFile.getBlob().getDataAsString();
+      const locations = JSON.parse(content);
+      
+      return {
+        success: true,
+        date: targetDate,
+        count: locations.length,
+        locations: locations
+      };
+    } else {
+      return {
+        success: true,
+        date: targetDate,
+        count: 0,
+        locations: []
+      };
+    }
+  } catch (error) {
+    Logger.log('Erro ao obter localizações: ' + error.toString());
+    return {
+      success: false,
+      error: error.toString()
+    };
+  }
+}

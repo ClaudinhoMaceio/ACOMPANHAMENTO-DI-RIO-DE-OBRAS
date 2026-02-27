@@ -1,0 +1,140 @@
+============================================
+COMO VISUALIZAR OS DADOS DO JSON
+============================================
+
+O script agora tem função doGet para ler os dados salvos.
+
+============================================
+URLs PARA ACESSAR OS DADOS:
+============================================
+
+1. LER TODOS OS REGISTROS:
+   https://script.google.com/macros/s/SEU_SCRIPT_ID/exec?action=readAll
+
+2. LER REGISTROS DE UMA OBRA ESPECÍFICA:
+   https://script.google.com/macros/s/SEU_SCRIPT_ID/exec?action=readByObra&obra=NomeDaObra
+
+   Exemplo:
+   https://script.google.com/macros/s/SEU_SCRIPT_ID/exec?action=readByObra&obra=Rua_Exemplo
+
+3. LER REGISTROS POR DATA:
+   https://script.google.com/macros/s/SEU_SCRIPT_ID/exec?action=readByDate&data=2024-01-15
+
+   Exemplo:
+   https://script.google.com/macros/s/SEU_SCRIPT_ID/exec?action=readByDate&data=2024-01-15
+
+============================================
+ESTRUTURA DO JSON DE RESPOSTA:
+============================================
+
+{
+  "success": true,
+  "total": 10,
+  "registros": [
+    {
+      "id": "uuid-do-registro",
+      "tipo_obra": "Prolongamento de rede de água",
+      "os": "123/24",
+      "local": "Rua Exemplo",
+      "data": "2024-01-15",
+      "encarregado": "João Silva",
+      "equipe": "Equipe 1",
+      "extensao": "100",
+      "diametro": "110",
+      "material": "PVC",
+      "pv": "2",
+      "lig_novas": "1",
+      "lig_trocadas": "0",
+      "pavimento": "Asfalto",
+      "pecas": "2 Luvas correr 200mm",
+      "interferencias": "Nenhuma",
+      "fotos": [
+        {
+          "nome": "foto_1.jpg",
+          "timestamp": "2024-01-15T10:30:00.000Z"
+        }
+      ],
+      "timestamp": "2024-01-15T10:30:00.000Z",
+      "pastaId": "id-da-pasta-no-drive",
+      "pastaNome": "Rua_Exemplo"
+    }
+  ]
+}
+
+============================================
+COMO USAR NO JAVASCRIPT:
+============================================
+
+// Ler todos os registros
+async function lerTodosRegistros() {
+  const url = 'https://script.google.com/macros/s/SEU_SCRIPT_ID/exec?action=readAll';
+  const response = await fetch(url);
+  const data = await response.json();
+  console.log('Total de registros:', data.total);
+  console.log('Registros:', data.registros);
+  return data;
+}
+
+// Ler registros de uma obra específica
+async function lerRegistrosObra(nomeObra) {
+  const url = `https://script.google.com/macros/s/SEU_SCRIPT_ID/exec?action=readByObra&obra=${encodeURIComponent(nomeObra)}`;
+  const response = await fetch(url);
+  const data = await response.json();
+  return data;
+}
+
+// Ler registros por data
+async function lerRegistrosData(data) {
+  const url = `https://script.google.com/macros/s/SEU_SCRIPT_ID/exec?action=readByDate&data=${data}`;
+  const response = await fetch(url);
+  const data = await response.json();
+  return data;
+}
+
+============================================
+ESTRUTURA DE ARQUIVOS NO GOOGLE DRIVE:
+============================================
+
+📁 Pasta Raiz (ROOT_FOLDER_ID)
+  ├── 📄 base_dados_obras.json (BASE DE DADOS PRINCIPAL - TODOS OS REGISTROS)
+  │
+  ├── 📁 Rua_Exemplo (pasta da obra)
+  │   ├── 📄 RDO_123-24_2024-01-15.pdf (PDF com informações e fotos)
+  │   ├── 🖼️ foto_1.jpg
+  │   ├── 🖼️ foto_2.jpg
+  │   └── ...
+  │
+  ├── 📁 Outra_Rua (outra obra)
+  │   ├── 📄 RDO_456-24_2024-01-16.pdf
+  │   └── ...
+  │
+  └── ...
+
+============================================
+O QUE O SCRIPT FAZ:
+============================================
+
+1. ✅ Recebe dados do formulário (doPost)
+2. ✅ Salva um JSON único na raiz com TODOS os registros (base_dados_obras.json)
+3. ✅ Cria pasta para cada obra (se não existir)
+4. ✅ Salva fotos na pasta da obra
+5. ✅ Gera PDF dentro da pasta da obra com:
+   - Todas as informações do relatório
+   - Todas as fotos tiradas
+   - Nome da rua/local
+6. ✅ Permite ler os dados via doGet:
+   - Ler todos os registros
+   - Ler por obra
+   - Ler por data
+
+============================================
+IMPORTANTE:
+============================================
+
+- O arquivo base_dados_obras.json fica na RAIZ (fora das pastas)
+- Os PDFs ficam DENTRO das pastas de cada obra
+- As fotos ficam DENTRO das pastas de cada obra
+- Cada envio adiciona um novo registro ao JSON principal
+- O JSON principal é a base de dados completa
+
+============================================

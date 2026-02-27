@@ -1,0 +1,176 @@
+============================================
+INSTRUÇÕES COMPLETAS - SCRIPT ATUALIZADO
+============================================
+
+O script foi completamente atualizado com todas as funcionalidades solicitadas!
+
+============================================
+O QUE O SCRIPT FAZ AGORA:
+============================================
+
+✅ 1. BASE DE DADOS JSON ÚNICA (na raiz)
+   - Arquivo: base_dados_obras.json
+   - Contém TODOS os registros enviados
+   - Fica na pasta raiz (fora das pastas das obras)
+   - É atualizado a cada envio
+
+✅ 2. GERAÇÃO DE PDF AUTOMÁTICA
+   - PDF é gerado dentro da pasta de cada obra
+   - Contém todas as informações do relatório
+   - Inclui TODAS as fotos tiradas
+   - Nome do arquivo: RDO_OS_DATA.pdf
+
+✅ 3. ORGANIZAÇÃO DE ARQUIVOS
+   - Cada obra tem sua própria pasta
+   - Fotos ficam dentro da pasta da obra
+   - PDF fica dentro da pasta da obra
+   - JSON principal fica na raiz
+
+✅ 4. FUNÇÃO DE LEITURA (doGet)
+   - Ler todos os registros
+   - Ler por obra específica
+   - Ler por data
+   - Permite criar visualizações dos dados
+
+============================================
+COMO INSTALAR O SCRIPT:
+============================================
+
+1. Acesse: https://script.google.com
+
+2. Abra seu projeto ou crie um novo
+
+3. Cole TODO o código do arquivo:
+   CODIGO_GOOGLE_APPS_SCRIPT.txt
+
+4. (OPCIONAL) Adicione biblioteca PDF:
+   - Menu: Recursos > Bibliotecas
+   - Adicione: 1yNBnRpbbiQXMZLNzMUhn79aj8EoPm33ZCGdMqkDeG-qOcBljT3Wvz_QV
+   - Versão: 2
+   - Nota: Não é obrigatório, o script funciona sem ela
+
+5. Salve o projeto (Ctrl+S)
+
+6. Publique como Web App:
+   - Menu: Implantar > Nova implantação
+   - Tipo: Aplicativo da Web
+   - Executar como: Eu
+   - Quem tem acesso: Qualquer pessoa
+   - Clique em "Implantar"
+   - Copie a URL gerada
+
+7. Atualize a URL no arquivo:
+   google-drive-script.js
+   (linha 10)
+
+============================================
+ESTRUTURA DE ARQUIVOS NO GOOGLE DRIVE:
+============================================
+
+📁 Pasta Raiz (ID: 1aPBAEhTjK5TEcs-Ee41205cWRLSet8NE)
+  │
+  ├── 📄 base_dados_obras.json ⭐ BASE DE DADOS PRINCIPAL
+  │   └── Contém TODOS os registros de TODAS as obras
+  │
+  ├── 📁 Rua_Exemplo (pasta criada automaticamente)
+  │   ├── 📄 RDO_123-24_2024-01-15.pdf (PDF com tudo)
+  │   ├── 🖼️ foto_1.jpg
+  │   ├── 🖼️ foto_2.jpg
+  │   └── 🖼️ foto_3.jpg
+  │
+  ├── 📁 Outra_Rua (outra obra)
+  │   ├── 📄 RDO_456-24_2024-01-16.pdf
+  │   └── 🖼️ foto_1.jpg
+  │
+  └── ...
+
+============================================
+COMO VISUALIZAR OS DADOS:
+============================================
+
+1. LER TODOS OS REGISTROS:
+   https://script.google.com/macros/s/SEU_SCRIPT_ID/exec?action=readAll
+
+2. LER POR OBRA:
+   https://script.google.com/macros/s/SEU_SCRIPT_ID/exec?action=readByObra&obra=NomeDaObra
+
+3. LER POR DATA:
+   https://script.google.com/macros/s/SEU_SCRIPT_ID/exec?action=readByDate&data=2024-01-15
+
+Veja o arquivo COMO_VISUALIZAR_DADOS.txt para mais detalhes.
+
+============================================
+EXEMPLO DE ESTRUTURA DO JSON:
+============================================
+
+{
+  "criadoEm": "2024-01-15T10:00:00.000Z",
+  "atualizadoEm": "2024-01-15T15:30:00.000Z",
+  "totalRegistros": 2,
+  "registros": [
+    {
+      "id": "uuid-1",
+      "tipo_obra": "Prolongamento de rede de água",
+      "os": "123/24",
+      "local": "Rua Exemplo",
+      "data": "2024-01-15",
+      "encarregado": "João Silva",
+      "equipe": "Equipe 1",
+      "extensao": "100",
+      "diametro": "110",
+      "material": "PVC",
+      "pavimento": "Asfalto",
+      "fotos": [
+        {
+          "nome": "foto_1.jpg",
+          "timestamp": "2024-01-15T10:30:00.000Z"
+        }
+      ],
+      "timestamp": "2024-01-15T10:30:00.000Z",
+      "pastaId": "id-da-pasta",
+      "pastaNome": "Rua_Exemplo"
+    },
+    {
+      "id": "uuid-2",
+      ...
+    }
+  ]
+}
+
+============================================
+FUNCIONALIDADES DO PDF:
+============================================
+
+O PDF gerado contém:
+✅ Cabeçalho DASCO ENGENHARIA
+✅ Todas as informações do formulário
+✅ Todas as fotos tiradas (com legendas)
+✅ Nome da rua/local
+✅ Data e hora do registro
+✅ Formatação profissional
+
+============================================
+IMPORTANTE:
+============================================
+
+- O JSON principal (base_dados_obras.json) é criado automaticamente
+- Cada envio adiciona um novo registro ao JSON
+- O JSON fica na RAIZ (fora das pastas)
+- Os PDFs ficam DENTRO das pastas de cada obra
+- As fotos ficam DENTRO das pastas de cada obra
+- O script funciona mesmo sem a biblioteca PDF (usa Google Docs)
+
+============================================
+TESTE O SISTEMA:
+============================================
+
+1. Preencha o formulário no index.html
+2. Adicione algumas fotos
+3. Clique em "ENVIAR"
+4. Verifique no Google Drive:
+   - JSON foi atualizado na raiz
+   - Pasta da obra foi criada
+   - PDF foi gerado dentro da pasta
+   - Fotos foram salvas dentro da pasta
+
+============================================

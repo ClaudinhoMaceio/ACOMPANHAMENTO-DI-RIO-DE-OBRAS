@@ -1,0 +1,55 @@
+============================================
+COMO USAR O SISTEMA LOCALMENTE
+============================================
+
+O sistema pode ser usado de duas formas:
+
+1. ABRINDO DIRETAMENTE O ARQUIVO (file://)
+   - Funciona, mas pode ter alguns avisos de CORS no console
+   - O envio para Google Drive funciona mesmo com esses avisos
+   - Basta abrir o arquivo index.html no navegador
+
+2. USANDO UM SERVIDOR HTTP LOCAL (RECOMENDADO)
+   - Funciona melhor e sem avisos de CORS
+   - Permite usar todas as funcionalidades PWA
+
+============================================
+OPÇÕES DE SERVIDOR LOCAL:
+============================================
+
+OPÇÃO 1: Python (mais fácil)
+  1. Abra o PowerShell ou Terminal na pasta do projeto
+  2. Execute um dos comandos abaixo:
+
+  Python 3:
+    python -m http.server 8000
+
+  Python 2:
+    python -m SimpleHTTPServer 8000
+
+  3. Abra no navegador: http://localhost:8000
+
+OPÇÃO 2: Node.js (http-server)
+  1. Instale: npm install -g http-server
+  2. Execute: http-server
+  3. Abra no navegador: http://localhost:8080
+
+OPÇÃO 3: VS Code (Live Server)
+  1. Instale a extensão "Live Server" no VS Code
+  2. Clique com botão direito no index.html
+  3. Selecione "Open with Live Server"
+
+OPÇÃO 4: PHP
+  1. Execute: php -S localhost:8000
+  2. Abra no navegador: http://localhost:8000
+
+============================================
+NOTAS IMPORTANTES:
+============================================
+
+- O sistema funciona mesmo abrindo diretamente o arquivo (file://)
+- Os avisos de CORS no console são normais e não impedem o funcionamento
+- O Google Apps Script recebe os dados corretamente mesmo com 'no-cors'
+- Para usar PWA completo (instalação, service worker), use um servidor HTTP
+
+============================================

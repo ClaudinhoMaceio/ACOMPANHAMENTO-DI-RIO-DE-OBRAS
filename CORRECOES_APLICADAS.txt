@@ -1,0 +1,103 @@
+============================================
+CORREÇÕES APLICADAS - JSON E PDF
+============================================
+
+Foram aplicadas melhorias no código para garantir que:
+✅ JSON principal seja criado na raiz
+✅ PDF seja gerado dentro da pasta da obra
+
+============================================
+O QUE FOI CORRIGIDO:
+============================================
+
+1. TRATAMENTO DE ERROS MELHORADO
+   - Cada operação (JSON e PDF) tem try-catch próprio
+   - Se uma falhar, a outra continua executando
+   - Logs detalhados para identificar problemas
+
+2. FALLBACK PARA PDF
+   - Se a geração completa falhar, cria PDF básico
+   - Garante que sempre haverá um PDF, mesmo que simples
+
+3. LOGS DETALHADOS
+   - Cada etapa gera logs no Google Apps Script
+   - Fácil identificar onde está o problema
+
+4. RESPOSTA MELHORADA
+   - Retorna status de cada operação (jsonCriado, pdfCriado)
+   - Mostra quantas fotos foram salvas
+
+============================================
+COMO VERIFICAR OS LOGS:
+============================================
+
+1. Acesse: https://script.google.com
+2. Abra seu projeto
+3. Menu: Execuções (ícone de relógio)
+4. Clique na execução mais recente
+5. Veja os logs detalhados
+
+Os logs mostrarão:
+- ✅ Base de dados atualizada com sucesso!
+- ✅ Foto X salva: nome.jpg
+- ✅ PDF gerado com sucesso: RDO_...
+- ❌ Erro ao... (se houver algum problema)
+
+============================================
+POSSÍVEIS PROBLEMAS E SOLUÇÕES:
+============================================
+
+PROBLEMA 1: JSON não está sendo criado
+SOLUÇÃO:
+- Verifique os logs no Google Apps Script
+- Verifique se a pasta raiz (ROOT_FOLDER_ID) está correta
+- Verifique permissões do Google Drive
+
+PROBLEMA 2: PDF não está sendo criado
+SOLUÇÃO:
+- Verifique os logs no Google Apps Script
+- O script tenta criar PDF completo, se falhar cria básico
+- Verifique se há fotos sendo enviadas
+
+PROBLEMA 3: Erro de permissões
+SOLUÇÃO:
+- Na primeira execução, autorize o acesso ao Google Drive
+- Verifique se o script tem permissão para criar arquivos
+
+============================================
+TESTE APÓS ATUALIZAR:
+============================================
+
+1. Copie o código atualizado de:
+   CODIGO_GOOGLE_APPS_SCRIPT.txt
+
+2. Cole no Google Apps Script
+
+3. Salve (Ctrl+S)
+
+4. Envie um formulário de teste
+
+5. Verifique:
+   - Pasta da obra foi criada ✅
+   - JSON na raiz (base_dados_obras.json) ✅
+   - PDF dentro da pasta da obra ✅
+   - Fotos dentro da pasta da obra ✅
+
+6. Se algo não funcionar:
+   - Veja os logs no Google Apps Script
+   - Os logs mostrarão exatamente onde está o problema
+
+============================================
+ESTRUTURA ESPERADA NO GOOGLE DRIVE:
+============================================
+
+📁 Pasta Raiz (ID: 1aPBAEhTjK5TEcs-Ee41205cWRLSet8NE)
+  │
+  ├── 📄 base_dados_obras.json ⭐ DEVE ESTAR AQUI
+  │
+  ├── 📁 Nome_Da_Rua (pasta da obra)
+  │   ├── 📄 RDO_123-24_2024-01-15.pdf ⭐ DEVE ESTAR AQUI
+  │   ├── 🖼️ foto_1.jpg
+  │   └── 🖼️ foto_2.jpg
+
+============================================

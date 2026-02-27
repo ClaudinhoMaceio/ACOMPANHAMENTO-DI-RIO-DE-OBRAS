@@ -1,0 +1,126 @@
+============================================
+CONFIGURAÇÃO ATUAL DO SISTEMA
+============================================
+
+Data de atualização: 2024
+
+============================================
+GOOGLE APPS SCRIPT
+============================================
+
+URL do Web App:
+https://script.google.com/macros/s/AKfycbwLYVuQaYaUHdKhZ49u4n9jlDJ4FcrM_4LjuF-PgOxwZGW7OYcHK8YIYFzVwf7PTDVumA/exec
+
+Script ID:
+AKfycbwLYVuQaYaUHdKhZ49u4n9jlDJ4FcrM_4LjuF-PgOxwZGW7OYcHK8YIYFzVwf7PTDVumA
+
+Status: ✅ Configurado e funcionando
+
+============================================
+GOOGLE DRIVE
+============================================
+
+Pasta Raiz (ID):
+1aPBAEhTjK5TEcs-Ee41205cWRLSet8NE
+
+Link da Pasta:
+https://drive.google.com/drive/folders/1aPBAEhTjK5TEcs-Ee41205cWRLSet8NE
+
+Status: ✅ Configurado
+
+============================================
+ARQUIVOS DO SISTEMA
+============================================
+
+Arquivo Principal (Frontend):
+- index.html
+
+Configuração do Google Drive:
+- google-drive-script.js
+  - URL configurada: ✅
+  - Pasta raiz configurada: ✅
+
+Código do Google Apps Script:
+- CODIGO_GOOGLE_APPS_SCRIPT.txt
+
+============================================
+ESTRUTURA DE DADOS
+============================================
+
+📁 Pasta Raiz (1aPBAEhTjK5TEcs-Ee41205cWRLSet8NE)
+  │
+  ├── 📄 base_dados_obras.json
+  │   └── Base de dados única com TODOS os registros
+  │
+  ├── 📁 Nome_Da_Rua_1
+  │   ├── 📄 RDO_OS_DATA.pdf
+  │   ├── 🖼️ foto_1.jpg
+  │   └── 🖼️ foto_2.jpg
+  │
+  ├── 📁 Nome_Da_Rua_2
+  │   ├── 📄 RDO_OS_DATA.pdf
+  │   └── 🖼️ foto_1.jpg
+  │
+  └── ...
+
+============================================
+FUNCIONALIDADES
+============================================
+
+✅ Envio de dados do formulário
+✅ Criação automática de pastas por obra
+✅ Salvamento de fotos
+✅ Geração automática de PDF com fotos
+✅ Base de dados JSON única (todos os registros)
+✅ Função de leitura de dados (doGet)
+
+============================================
+COMO VISUALIZAR OS DADOS
+============================================
+
+1. LER TODOS OS REGISTROS:
+   https://script.google.com/macros/s/AKfycbwLYVuQaYaUHdKhZ49u4n9jlDJ4FcrM_4LjuF-PgOxwZGW7OYcHK8YIYFzVwf7PTDVumA/exec?action=readAll
+
+2. LER POR OBRA:
+   https://script.google.com/macros/s/AKfycbwLYVuQaYaUHdKhZ49u4n9jlDJ4FcrM_4LjuF-PgOxwZGW7OYcHK8YIYFzVwf7PTDVumA/exec?action=readByObra&obra=NomeDaObra
+
+3. LER POR DATA:
+   https://script.google.com/macros/s/AKfycbwLYVuQaYaUHdKhZ49u4n9jlDJ4FcrM_4LjuF-PgOxwZGW7OYcHK8YIYFzVwf7PTDVumA/exec?action=readByDate&data=2024-01-15
+
+============================================
+VERIFICAÇÃO DE STATUS
+============================================
+
+Teste a URL diretamente no navegador:
+https://script.google.com/macros/s/AKfycbwLYVuQaYaUHdKhZ49u4n9jlDJ4FcrM_4LjuF-PgOxwZGW7OYcHK8YIYFzVwf7PTDVumA/exec?action=readAll
+
+Resposta esperada:
+{
+  "success": true,
+  "total": 0,
+  "registros": []
+}
+
+(Se retornar isso, o script está funcionando corretamente)
+
+============================================
+PRÓXIMOS PASSOS
+============================================
+
+1. ✅ URL configurada no frontend
+2. ✅ Código do Google Apps Script atualizado
+3. ✅ Pasta raiz configurada
+4. ✅ Sistema pronto para uso
+
+Para testar:
+1. Abra o index.html
+2. Preencha o formulário
+3. Adicione fotos
+4. Clique em "ENVIAR"
+5. Verifique no Google Drive:
+   - JSON na raiz
+   - Pasta da obra criada
+   - PDF dentro da pasta
+   - Fotos dentro da pasta
+
+============================================

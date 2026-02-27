@@ -1,0 +1,186 @@
+============================================
+SISTEMA OFFLINE E RASTREAMENTO GPS
+============================================
+
+✅ FUNCIONALIDADES IMPLEMENTADAS:
+
+1. MODO OFFLINE
+   - Sistema salva automaticamente todos os dados localmente quando offline
+   - Usa IndexedDB para armazenamento robusto
+   - Sincronização automática quando a conexão voltar
+   - Múltiplos envios offline são suportados
+
+2. RASTREAMENTO GPS EM TEMPO REAL
+   - Rastreamento contínuo da posição do funcionário
+   - Atualização automática a cada 30 segundos
+   - Salva localização mesmo quando offline
+   - Sincroniza automaticamente quando online
+
+3. INDICADORES VISUAIS
+   - Status Online/Offline no header
+   - Status GPS Ativo/Indisponível
+   - Notificações de sincronização
+
+============================================
+COMO FUNCIONA:
+============================================
+
+MODO OFFLINE:
+1. Funcionário preenche o formulário
+2. Clica em "ENVIAR"
+3. Sistema detecta que está offline
+4. Dados são salvos no IndexedDB (banco local)
+5. Mensagem: "Dados salvos offline! Será enviado automaticamente quando a conexão voltar"
+6. Quando a internet voltar, o sistema sincroniza automaticamente
+7. Todos os dados pendentes são enviados em ordem
+
+RASTREAMENTO GPS:
+1. Sistema solicita permissão de localização (primeira vez)
+2. Inicia rastreamento automático
+3. Atualiza posição a cada 30 segundos
+4. Salva localização no IndexedDB
+5. Envia para o Google Drive quando online
+6. Arquivo criado: localizacoes_YYYY-MM-DD.json
+
+============================================
+ARQUIVOS CRIADOS:
+============================================
+
+1. offline-sync.js
+   - Gerencia sincronização offline
+   - Rastreamento GPS
+   - IndexedDB
+
+2. Atualizações no index.html
+   - Indicadores de status
+   - Integração com sistema offline
+
+3. Atualizações no google-drive-script.js
+   - Detecção de offline
+   - Salvamento local
+
+4. Atualizações no CODIGO_GOOGLE_APPS_SCRIPT.txt
+   - Função handleLocationUpdate()
+   - Função getLocations()
+   - Processamento de localizações GPS
+
+============================================
+ARQUIVOS NO GOOGLE DRIVE:
+============================================
+
+LOCALIZAÇÕES GPS:
+- Arquivo: localizacoes_YYYY-MM-DD.json
+- Formato JSON com array de localizações
+- Cada localização contém:
+  * latitude
+  * longitude
+  * accuracy (precisão em metros)
+  * altitude
+  * heading (direção)
+  * speed (velocidade)
+  * timestamp
+  * receivedAt
+
+EXEMPLO DE ESTRUTURA:
+{
+  "id": "uuid",
+  "latitude": -23.5505,
+  "longitude": -46.6333,
+  "accuracy": 10,
+  "altitude": 760,
+  "heading": 45,
+  "speed": 5.2,
+  "timestamp": "2024-01-15T10:30:00.000Z",
+  "receivedAt": "2024-01-15T10:30:05.000Z"
+}
+
+============================================
+COMO VISUALIZAR LOCALIZAÇÕES:
+============================================
+
+1. Via Google Apps Script (GET):
+   URL: https://script.google.com/macros/s/SEU_ID/exec?action=getLocations&date=2024-01-15
+
+2. Via Google Drive:
+   - Abrir pasta raiz configurada
+   - Procurar arquivo: localizacoes_YYYY-MM-DD.json
+   - Abrir e visualizar JSON
+
+3. Integração com sistema gerencial:
+   - Use a função getLocations() no Google Apps Script
+   - Faça requisições GET para obter localizações
+   - Parse o JSON e exiba no mapa
+
+============================================
+PERMISSÕES NECESSÁRIAS:
+============================================
+
+1. Localização (GPS):
+   - Navegador solicita permissão automaticamente
+   - Usuário deve permitir para rastreamento funcionar
+
+2. IndexedDB:
+   - Funciona automaticamente
+   - Não requer permissão explícita
+
+3. Service Worker:
+   - Funciona automaticamente
+   - Requer HTTPS (ou localhost para desenvolvimento)
+
+============================================
+CONFIGURAÇÕES:
+============================================
+
+No arquivo offline-sync.js:
+
+OFFLINE_SYNC_CONFIG = {
+    SYNC_INTERVAL: 5000,      // Sincronizar a cada 5 segundos
+    GPS_INTERVAL: 30000,      // Atualizar GPS a cada 30 segundos
+    GPS_ACCURACY: 50          // Precisão mínima em metros
+}
+
+Para alterar intervalos, edite offline-sync.js
+
+============================================
+TROUBLESHOOTING:
+============================================
+
+PROBLEMA: GPS não funciona
+SOLUÇÃO: 
+- Verificar permissões do navegador
+- Verificar se dispositivo tem GPS
+- Verificar se está em HTTPS (requerido para GPS)
+
+PROBLEMA: Dados não sincronizam
+SOLUÇÃO:
+- Verificar conexão com internet
+- Verificar console do navegador
+- Verificar se Google Apps Script está configurado
+
+PROBLEMA: Localizações não aparecem
+SOLUÇÃO:
+- Verificar se permissão GPS foi concedida
+- Verificar console para erros
+- Verificar arquivo no Google Drive
+
+============================================
+NOTAS IMPORTANTES:
+============================================
+
+1. GPS consome bateria - sistema otimizado para não drenar muito
+2. Localizações são salvas mesmo offline
+3. Sincronização é automática e silenciosa
+4. Múltiplos envios offline são suportados
+5. Sistema funciona mesmo sem internet
+
+============================================
+PRÓXIMOS PASSOS:
+============================================
+
+1. Atualizar Google Apps Script com novo código
+2. Testar sistema offline (desligar WiFi)
+3. Testar rastreamento GPS
+4. Verificar arquivos no Google Drive
+5. Integrar visualização no sistema gerencial
+
+============================================
